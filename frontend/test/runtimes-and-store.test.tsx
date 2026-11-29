@@ -60,31 +60,31 @@ describe("Engine Store & Local Runtimes", () => {
       within(pickerDialog).getByRole("button", { name: /Install v1\.4\.4/i }),
     );
 
-    // StatusBar Download Tracker appears immediately
+    // Top-bar Downloads button activates immediately
     const dlPill = await screen.findByRole("button", {
-      name: "Active Engine Downloads",
+      name: "Downloads",
     });
-    expect(dlPill).toBeInTheDocument();
+    expect(dlPill).toHaveAttribute("data-active", "true");
 
     // Switch to Explorer and Local Runtimes — download must NOT disappear
     await user.click(within(nav).getByRole("button", { name: /^Explorer/i }));
     expect(
-      screen.getByRole("button", { name: "Active Engine Downloads" }),
-    ).toBeInTheDocument();
+      screen.getByRole("button", { name: "Downloads" }),
+    ).toHaveAttribute("data-active", "true");
 
     await user.click(
       within(nav).getByRole("button", { name: /Local Runtimes/i }),
     );
     expect(
-      screen.getByRole("button", { name: "Active Engine Downloads" }),
-    ).toBeInTheDocument();
+      screen.getByRole("button", { name: "Downloads" }),
+    ).toHaveAttribute("data-active", "true");
 
-    // Open StatusBar Downloads popover, Pause then Resume
+    // Open Downloads popover, Pause then Resume
     await user.click(
-      screen.getByRole("button", { name: "Active Engine Downloads" }),
+      screen.getByRole("button", { name: "Downloads" }),
     );
     const dlDialog = await screen.findByRole("dialog", {
-      name: "Engine Downloads",
+      name: "Downloads",
     });
     await user.click(within(dlDialog).getByRole("button", { name: /Pause/i }));
     await waitFor(() => {
@@ -124,10 +124,19 @@ describe("Engine Store & Local Runtimes", () => {
       ).toBe(true);
     });
     await waitFor(() => {
-      expect(
-        screen.queryByRole("button", { name: "Active Engine Downloads" }),
-      ).not.toBeInTheDocument();
+      const downloadsBtn = screen.getByRole("button", {
+        name: "Downloads",
+      });
+      expect(downloadsBtn).toHaveAttribute("data-active", "false");
     });
+
+    // Clicking idle Downloads icon shows empty state message
+    await user.click(
+      screen.getByRole("button", { name: "Downloads" }),
+    );
+    expect(
+      await screen.findByText(/No active downloads/i),
+    ).toBeInTheDocument();
   });
 
   it("navigates from Create Instance -> Open Store to Engine Detail page and supports UI Back + Mouse Back", async () => {

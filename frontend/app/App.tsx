@@ -33,6 +33,10 @@ import {
   useRuntimeStore,
 } from "@/stores/useRuntimeStore";
 import { useTabsStore } from "@/stores/useTabsStore";
+import {
+  subscribeTransferProgress,
+  useTransferStore,
+} from "@/stores/useTransferStore";
 import { useUpdaterStore } from "@/stores/useUpdaterStore";
 import type {
   CollectionSchema,
@@ -46,6 +50,7 @@ export function App() {
   const onboardingOpen = useAppStore((s) => s.onboardingOpen);
   const setActiveSection = useAppStore((s) => s.setActiveSection);
   const toggleSettings = useAppStore((s) => s.toggleSettings);
+  const toggleSidebar = useAppStore((s) => s.toggleSidebar);
   const statusError = useAppStore((s) => s.statusError);
   const setAppStatus = useAppStore((s) => s.setAppStatus);
   const setStatusLoading = useAppStore((s) => s.setStatusLoading);
@@ -64,6 +69,9 @@ export function App() {
   const setActiveTabId = useTabsStore((s) => s.setActiveTabId);
 
   const [transferModalOpen, setTransferModalOpen] = React.useState(false);
+  const [transferConnectionKey, setTransferConnectionKey] = React.useState<
+    string | null
+  >(null);
   const [transferTarget, setTransferTarget] =
     React.useState<ConnectionTarget | null>(null);
   const [transferCollection, setTransferCollection] = React.useState<
@@ -161,6 +169,7 @@ export function App() {
     }
 
     const unlisten = subscribeRuntimeEvents();
+    const unlistenTransfer = subscribeTransferProgress();
 
     return () => {
       active = false;
@@ -169,6 +178,7 @@ export function App() {
       }
       unlistenOpenAbout?.();
       unlisten();
+      unlistenTransfer();
     };
   }, [
     setAppStatus,
@@ -184,11 +194,19 @@ export function App() {
       if ((event.ctrlKey || event.metaKey) && event.key === ",") {
         event.preventDefault();
         toggleSettings();
+      } else if (
+        (event.ctrlKey || event.metaKey) &&
+        !event.shiftKey &&
+        !event.altKey &&
+        event.key.toLowerCase() === "b"
+      ) {
+        event.preventDefault();
+        toggleSidebar();
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [toggleSettings]);
+  }, [toggleSettings, toggleSidebar]);
 
   const handlePickDirectory = async (): Promise<string | null> => {
     if (!isTauriRuntime()) return null;
@@ -210,12 +228,21 @@ export function App() {
       });
       if (!dest) return;
       toast.info(`Backing up "${inst.name}"...`, "Pausing service safely first.");
-      const res = await backupInstance(inst.id, dest);
-      toast.success(
-        `Backup complete (${formatBytes(res.size_bytes)})`,
-        res.zip_path,
-      );
-      await refreshInstances();
+      const taskId = useTransferStore.getState().startBackgroundTask({
+        kind: "backup",
+        title: `Backing up ${inst.name}`,
+        detail: "Creating backup archive...",
+      });
+      try {
+        const res = await backupInstance(inst.id, dest);
+        toast.success(
+          `Backup complete (${formatBytes(res.size_bytes)})`,
+          res.zip_path,
+        );
+        await refreshInstances();
+      } finally {
+        useTransferStore.getState().finishBackgroundTask(taskId);
+      }
     } catch (err: unknown) {
       toast.error(
         "Backup failed",
@@ -233,9 +260,18 @@ export function App() {
       });
       if (typeof src !== "string") return;
       toast.info(`Restoring "${inst.name}"...`, "Replacing data directory safely.");
-      await restoreInstance(inst.id, src);
-      toast.success(`Restored snapshot for "${inst.name}"`);
-      await refreshInstances();
+      const taskId = useTransferStore.getState().startBackgroundTask({
+        kind: "restore",
+        title: `Restoring ${inst.name}`,
+        detail: "Replacing data directory...",
+      });
+      try {
+        await restoreInstance(inst.id, src);
+        toast.success(`Restored snapshot for "${inst.name}"`);
+        await refreshInstances();
+      } finally {
+        useTransferStore.getState().finishBackgroundTask(taskId);
+      }
     } catch (err: unknown) {
       toast.error(
         "Restore failed",
@@ -244,10 +280,22 @@ export function App() {
     }
   };
 
+  const handleOpenActiveTransfer = React.useCallback(() => {
+    const job = useTransferStore.getState().activeJob;
+    if (job) {
+      setTransferConnectionKey(job.connectionKey);
+      setTransferTarget(job.target);
+      setTransferCollection(job.collection);
+      setTransferSearchRecords(null);
+      setTransferReadOnly(job.readOnly);
+    }
+    setTransferModalOpen(true);
+  }, []);
+
   return (
     <TooltipProvider>
       <div className="flex h-screen w-screen flex-col overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)]">
-        <AdaptiveTitlebar />
+        <AdaptiveTitlebar onOpenActiveTransfer={handleOpenActiveTransfer} />
 
         {onboardingOpen ? (
           <OnboardingPage />
@@ -270,7 +318,14 @@ export function App() {
                     renderVisualizerTab={(tab) => (
                       <EmbeddingScatterPlot key={tab.id} tab={tab} />
                     )}
-                    onOpenImportExport={(target, collection, _schema, readOnly) => {
+                    onOpenImportExport={(
+                      connectionKey,
+                      target,
+                      collection,
+                      _schema,
+                      readOnly,
+                    ) => {
+                      setTransferConnectionKey(connectionKey);
                       setTransferTarget(target);
                       setTransferCollection(collection);
                       setTransferSearchRecords(null);
@@ -284,6 +339,7 @@ export function App() {
                       setMigrateModalOpen(true);
                     }}
                     onExportSearchResults={(records) => {
+                      setTransferConnectionKey(null);
                       setTransferTarget(null);
                       setTransferCollection("search-results");
                       setTransferSearchRecords(records);
@@ -332,10 +388,21 @@ export function App() {
         <ImportExportModal
           open={transferModalOpen}
           onOpenChange={setTransferModalOpen}
+          connectionKey={transferConnectionKey}
           target={transferTarget}
           collection={transferCollection}
           searchRecords={transferSearchRecords}
           readOnly={transferReadOnly}
+          onImported={(connKey, target, collection) => {
+            if (connKey && collection) {
+              useTabsStore
+                .getState()
+                .bumpCollectionRevision(connKey, collection);
+            }
+            if (connKey && target) {
+              void refreshConnectionCollections(connKey, target);
+            }
+          }}
         />
         <MigrationWizardModal
           open={migrateModalOpen}

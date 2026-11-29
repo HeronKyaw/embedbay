@@ -1,5 +1,6 @@
 import * as React from "react";
 import {
+  AlertTriangle,
   ChevronLeft,
   ChevronRight,
   Copy,
@@ -108,6 +109,8 @@ export function MetadataDrawer({
   const [metadataView, setMetadataView] =
     React.useState<MetadataViewMode>("fields");
   const [saving, setSaving] = React.useState(false);
+  const [confirmDelete, setConfirmDelete] = React.useState(false);
+  const [deleting, setDeleting] = React.useState(false);
 
   const initialDocumentText = record?.document ?? "";
   const initialPayloadText = React.useMemo(
@@ -119,6 +122,8 @@ export function MetadataDrawer({
     if (!record) return;
     setPayloadText(initialPayloadText);
     setDocumentText(initialDocumentText);
+    setConfirmDelete(false);
+    setDeleting(false);
   }, [record, initialPayloadText, initialDocumentText]);
 
   React.useEffect(() => {
@@ -448,52 +453,91 @@ export function MetadataDrawer({
         </div>
 
         {/* Footer */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-6 py-3.5">
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={() => {
-              onClose();
-              onFindSimilar(record);
-            }}
-          >
-            <Sparkles className="h-3.5 w-3.5 text-[var(--accent-ai)]" />
-            Find Similar
-          </Button>
-
-          <div className="flex items-center gap-2">
-            {onDelete && (
+        {confirmDelete && onDelete ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--status-error)]/40 bg-[var(--status-error)]/10 px-6 py-3.5">
+            <div className="flex min-w-0 items-center gap-2 text-xs text-[var(--status-error)]">
+              <AlertTriangle className="h-4 w-4 shrink-0" />
+              <span className="font-medium">
+                Permanently delete this record? This action cannot be undone.
+              </span>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
-                disabled={readOnly}
-                title={readOnly ? "Disabled in Read-Only mode" : "Delete record"}
-                onClick={() => void onDelete(record.id)}
-                className="text-[var(--status-error)] hover:bg-[var(--status-error)]/10 hover:text-[var(--status-error)]"
+                disabled={deleting}
+                onClick={() => setConfirmDelete(false)}
               >
-                <Trash2 className="h-3.5 w-3.5" />
-                Delete
+                Cancel
               </Button>
-            )}
-            <Button type="button" variant="ghost" size="sm" onClick={onClose}>
-              Close
-            </Button>
-            {onSave && (
               <Button
                 type="button"
+                variant="destructive"
                 size="sm"
-                disabled={readOnly || saving || !isDirty}
-                title={readOnly ? "Disabled in Read-Only mode" : "Save Changes"}
-                onClick={() => void handleSave()}
+                disabled={deleting}
+                onClick={() => {
+                  if (deleting) return;
+                  setDeleting(true);
+                  void onDelete(record.id).finally(() => {
+                    setDeleting(false);
+                    setConfirmDelete(false);
+                  });
+                }}
               >
-                <Save className="h-3.5 w-3.5" />
-                {saving ? "Saving..." : "Save Changes"}
+                <Trash2 className="h-3.5 w-3.5" />
+                {deleting ? "Deleting..." : "Confirm Delete"}
               </Button>
-            )}
+            </div>
           </div>
-        </div>
+        ) : (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-6 py-3.5">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                onClose();
+                onFindSimilar(record);
+              }}
+            >
+              <Sparkles className="h-3.5 w-3.5 text-[var(--accent-ai)]" />
+              Find Similar
+            </Button>
+
+            <div className="flex items-center gap-2">
+              {onDelete && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={readOnly}
+                  title={readOnly ? "Disabled in Read-Only mode" : "Delete record"}
+                  onClick={() => setConfirmDelete(true)}
+                  className="text-[var(--status-error)] hover:bg-[var(--status-error)]/10 hover:text-[var(--status-error)]"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Delete
+                </Button>
+              )}
+              <Button type="button" variant="ghost" size="sm" onClick={onClose}>
+                Close
+              </Button>
+              {onSave && (
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={readOnly || saving || !isDirty}
+                  title={readOnly ? "Disabled in Read-Only mode" : "Save Changes"}
+                  onClick={() => void handleSave()}
+                >
+                  <Save className="h-3.5 w-3.5" />
+                  {saving ? "Saving..." : "Save Changes"}
+                </Button>
+              )}
+            </div>
+          </div>
+        )}
       </div>
     </dialog>
   );

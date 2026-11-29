@@ -1,10 +1,12 @@
 import { clearMocks, mockIPC, mockWindows } from "@tauri-apps/api/mocks";
 import {
+  DEFAULT_SIDEBAR_WIDTH,
   DEFAULT_WORKSPACE_PREFERENCES,
   useAppStore,
 } from "@/stores/useAppStore";
 import { useRuntimeStore } from "@/stores/useRuntimeStore";
 import { useTabsStore } from "@/stores/useTabsStore";
+import { useTransferStore } from "@/stores/useTransferStore";
 import type {
   CollectionIndexInfo,
   CollectionSchema,
@@ -376,6 +378,8 @@ export function resetAppStores(options?: { onboardingCompleted?: boolean }) {
     preferences: { ...DEFAULT_WORKSPACE_PREFERENCES },
     onboardingCompleted: onboardingDone,
     onboardingOpen: !onboardingDone,
+    sidebarOpen: true,
+    sidebarWidth: DEFAULT_SIDEBAR_WIDTH,
     activeSection: "explorer",
     selectedStoreEngine: null,
     settingsOpen: false,
@@ -407,6 +411,7 @@ export function resetAppStores(options?: { onboardingCompleted?: boolean }) {
     },
     installProgress: {},
     activeInstalls: {},
+    uninstallingEngines: {},
     logsByInstance: {},
     selectedConnectionKey: null,
     activeLogInstanceId: null,
@@ -430,6 +435,12 @@ export function resetAppStores(options?: { onboardingCompleted?: boolean }) {
     collectionsByConnection: {},
     loadingConnections: {},
     connectionErrors: {},
+    collectionRevisions: {},
+  });
+
+  useTransferStore.setState({
+    activeJob: null,
+    backgroundTasks: [],
   });
 }
 

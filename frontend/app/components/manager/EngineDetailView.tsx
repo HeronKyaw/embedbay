@@ -18,8 +18,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EngineIcon } from "@/components/ui/engine-icon";
 import { InstanceStatusBadge } from "@/components/ui/status-badge";
-import { toast } from "@/components/ui/toast";
-import { uninstallEngine } from "@/ipc/engines";
 import {
   compareVersionStrings,
   type EngineUpdateInfo,
@@ -39,12 +37,13 @@ export function EngineDetailView({
   onBack: () => void;
 }) {
   const activeInstalls = useRuntimeStore((s) => s.activeInstalls);
+  const uninstallingEngines = useRuntimeStore((s) => s.uninstallingEngines);
   const startEngineInstall = useRuntimeStore((s) => s.startEngineInstall);
   const pauseInstall = useRuntimeStore((s) => s.pauseInstall);
   const resumeInstall = useRuntimeStore((s) => s.resumeInstall);
   const cancelInstall = useRuntimeStore((s) => s.cancelInstall);
-  const refreshCatalogAndInstalled = useRuntimeStore(
-    (s) => s.refreshCatalogAndInstalled,
+  const uninstallEngineTracked = useRuntimeStore(
+    (s) => s.uninstallEngineTracked,
   );
   const openCreateInstanceModal = useRuntimeStore(
     (s) => s.openCreateInstanceModal,
@@ -75,6 +74,13 @@ export function EngineDetailView({
   const progressKey = `${engine.engine_type}-${currentVersion?.version ?? ""}`;
   const activeInstall = activeInstalls[progressKey];
   const isInstalling = Boolean(activeInstall);
+  const isUninstalling = Object.values(uninstallingEngines).some(
+    (u) => u.engineType === engine.engine_type,
+  );
+  const isCurrentVersionUninstalling = Boolean(
+    currentVersion?.installed_id &&
+      uninstallingEngines[currentVersion.installed_id],
+  );
   const isPaused = activeInstall?.stage === "paused";
   const isBuiltInZeroDownload =
     engine.embedded && (currentVersion?.size_bytes ?? 0) === 0;
@@ -123,16 +129,12 @@ export function EngineDetailView({
   };
 
   const handleUninstall = async (installedId: string, version: string) => {
-    try {
-      await uninstallEngine(installedId);
-      await refreshCatalogAndInstalled();
-      toast.info(`Uninstalled ${engine.display_name} v${version}`);
-    } catch (err: unknown) {
-      toast.error(
-        `Cannot uninstall ${engine.display_name}`,
-        err instanceof Error ? err.message : String(err),
-      );
-    }
+    await uninstallEngineTracked({
+      installedId,
+      engineType: engine.engine_type,
+      displayName: engine.display_name,
+      version,
+    });
   };
 
   return (
@@ -192,6 +194,7 @@ export function EngineDetailView({
                 <Button
                   type="button"
                   variant="outline"
+                  disabled={isInstalling || isUninstalling}
                   onClick={() =>
                     currentVersion.installed_id &&
                     void handleUninstall(
@@ -201,10 +204,13 @@ export function EngineDetailView({
                   }
                 >
                   <Trash2 className="h-4 w-4 text-[var(--status-error)]" />
-                  Uninstall v{currentVersion.version}
+                  {isCurrentVersionUninstalling
+                    ? "Uninstalling..."
+                    : `Uninstall v${currentVersion.version}`}
                 </Button>
                 <Button
                   type="button"
+                  disabled={isUninstalling}
                   onClick={() => openCreateInstanceModal(engine.engine_type)}
                 >
                   <Plus className="h-4 w-4" />
@@ -214,7 +220,7 @@ export function EngineDetailView({
             ) : (
               <Button
                 type="button"
-                disabled={isInstalling || !currentVersion}
+                disabled={isInstalling || isUninstalling || !currentVersion}
                 onClick={handleInstall}
               >
                 {isSelectedVersionUpdate ? (

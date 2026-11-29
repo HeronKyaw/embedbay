@@ -245,12 +245,12 @@ describe("Full-Module & Adversarial End-User Edge Cases", () => {
       );
     });
 
-    // Close StatusBar popover, then open collection -> Search Playground -> Compare toggle
+    // Close StatusBar popover, then open collection -> Search mode -> Compare toggle
     fireEvent.keyDown(window, { key: "Escape" });
     await user.click(screen.getByText("Local Qdrant Dev"));
     await user.click(await screen.findByText("docs_chunks"));
     await user.click(
-      await screen.findByRole("button", { name: /Search Playground/i }),
+      await screen.findByRole("tab", { name: /^Search$/i }),
     );
 
     const queryBox = await screen.findByPlaceholderText(

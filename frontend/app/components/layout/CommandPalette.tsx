@@ -10,6 +10,7 @@ import {
   Monitor,
   Moon,
   PackagePlus,
+  PanelLeft,
   Play,
   Plus,
   Power,
@@ -53,6 +54,7 @@ export function CommandPalette() {
   const setOnboardingOpen = useAppStore((s) => s.setOnboardingOpen);
   const theme = useAppStore((s) => s.theme);
   const setTheme = useAppStore((s) => s.setTheme);
+  const toggleSidebar = useAppStore((s) => s.toggleSidebar);
   const appStatus = useAppStore((s) => s.appStatus);
   const setAppStatus = useAppStore((s) => s.setAppStatus);
 
@@ -335,6 +337,19 @@ export function CommandPalette() {
         <CommandSeparator />
 
         <CommandGroup heading="Appearance & System">
+          <CommandItem
+            value="system-toggle-sidebar-navigation-rail"
+            onSelect={() => {
+              toggleSidebar();
+              setOpen(false);
+            }}
+          >
+            <PanelLeft className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
+            <span>Toggle Sidebar</span>
+            <CommandShortcut>
+              {appStatus?.platform.os === "macos" ? "⌘B" : "Ctrl+B"}
+            </CommandShortcut>
+          </CommandItem>
           <CommandItem
             value="system-check-for-updates-software-update"
             onSelect={() => {

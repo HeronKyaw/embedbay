@@ -1,6 +1,7 @@
 import * as React from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { Copy, Minus, Search, Square, X } from "lucide-react";
+import { Copy, Minus, PanelLeft, PanelLeftClose, Search, Square, X } from "lucide-react";
+import { ActivityCenterButton } from "@/components/layout/ActivityCenterButton";
 import { EmbedBayLogo } from "@/components/layout/EmbedBayLogo";
 import { isTauriRuntime } from "@/ipc/system";
 import { cn } from "@/lib/utils";
@@ -14,9 +15,15 @@ const SECTION_TAB_LABELS: Record<ActivitySection, string> = {
   migrations: "Migrations",
 };
 
-export function AdaptiveTitlebar() {
+export function AdaptiveTitlebar({
+  onOpenActiveTransfer,
+}: {
+  onOpenActiveTransfer?: () => void;
+} = {}) {
   const activeSection = useAppStore((s) => s.activeSection);
   const onboardingOpen = useAppStore((s) => s.onboardingOpen);
+  const sidebarOpen = useAppStore((s) => s.sidebarOpen);
+  const toggleSidebar = useAppStore((s) => s.toggleSidebar);
   const setCommandPaletteOpen = useAppStore((s) => s.setCommandPaletteOpen);
   const appStatus = useAppStore((s) => s.appStatus);
 
@@ -24,6 +31,7 @@ export function AdaptiveTitlebar() {
 
   const isMac = appStatus?.platform.os === "macos";
   const shortcutLabel = isMac ? "⌘K" : "Ctrl+K";
+  const sidebarShortcut = isMac ? "⌘B" : "Ctrl+B";
 
   React.useEffect(() => {
     if (!isTauriRuntime()) return;
@@ -68,37 +76,55 @@ export function AdaptiveTitlebar() {
   return (
     <header
       className={cn(
-        "flex h-9 w-full shrink-0 select-none items-center border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-xs",
+        "grid h-9 w-full shrink-0 select-none grid-cols-[1fr_auto_1fr] items-center border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-xs",
         isMac && "pl-[74px]",
       )}
     >
-      {/* Left: Brand + Active Section Label */}
-      <div
-        data-tauri-drag-region
-        className="flex h-full items-center gap-2 px-3"
-      >
-        <EmbedBayLogo size={16} />
-        <span className="inline-flex items-baseline gap-1.5 leading-none">
-          <span className="font-semibold tracking-tight text-[var(--text-primary)]">
-            EmbedBay
+      {/* Left: Sidebar Toggle + Brand + Active Section Label */}
+      <div className="flex h-full min-w-0 items-center">
+        {!onboardingOpen && (
+          <button
+            type="button"
+            onClick={toggleSidebar}
+            aria-label="Toggle Sidebar"
+            aria-pressed={sidebarOpen}
+            title={`Toggle Sidebar (${sidebarShortcut})`}
+            className="ml-1.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] cursor-pointer"
+          >
+            {sidebarOpen ? (
+              <PanelLeftClose className="h-3.5 w-3.5" />
+            ) : (
+              <PanelLeft className="h-3.5 w-3.5" />
+            )}
+          </button>
+        )}
+        <div
+          data-tauri-drag-region
+          className="flex h-full min-w-0 flex-1 items-center gap-2 px-2.5"
+        >
+          <EmbedBayLogo size={16} />
+          <span className="inline-flex min-w-0 items-baseline gap-1.5 leading-none">
+            <span className="shrink-0 font-semibold tracking-tight text-[var(--text-primary)]">
+              EmbedBay
+            </span>
+            <span className="shrink-0 text-[var(--border-strong)]">/</span>
+            <span className="truncate text-[11px] font-medium text-[var(--text-secondary)]">
+              {onboardingOpen ? "Welcome" : SECTION_TAB_LABELS[activeSection]}
+            </span>
           </span>
-          <span className="text-[var(--border-strong)]">/</span>
-          <span className="text-[11px] font-medium text-[var(--text-secondary)]">
-            {onboardingOpen ? "Welcome" : SECTION_TAB_LABELS[activeSection]}
-          </span>
-        </span>
+        </div>
       </div>
 
-      {/* Center Drag Spacer + Ctrl+K Quick Search Trigger (hidden during onboarding) */}
+      {/* Center: Pinned Ctrl+K Quick Search Trigger (never shifts when left/right change) */}
       <div
         data-tauri-drag-region
-        className="flex h-full flex-1 items-center justify-center px-3"
+        className="flex h-full items-center justify-center px-2"
       >
         {!onboardingOpen && (
           <button
             type="button"
             onClick={() => setCommandPaletteOpen(true)}
-            className="flex h-6 w-full max-w-[300px] items-center gap-2 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-[11px] text-[var(--text-muted)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-secondary)] cursor-pointer"
+            className="flex h-6 w-[clamp(180px,32vw,300px)] items-center gap-2 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-[11px] text-[var(--text-muted)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-secondary)] cursor-pointer"
           >
             <Search className="h-3 w-3 shrink-0" />
             <span className="truncate">Search commands, instances, tags...</span>
@@ -109,8 +135,12 @@ export function AdaptiveTitlebar() {
         )}
       </div>
 
-      {/* Right: Native-style Window Controls */}
-      <div className="flex h-full items-center">
+      {/* Right: Drag Spacer + Background Activity Icon + Native-style Window Controls */}
+      <div className="flex h-full min-w-0 items-center justify-end">
+        <div data-tauri-drag-region className="h-full flex-1" />
+        {!onboardingOpen && (
+          <ActivityCenterButton onOpenActiveTransfer={onOpenActiveTransfer} />
+        )}
         {!isMac && (
           <div className="flex h-full items-center border-l border-[var(--border-subtle)]">
             <button

@@ -10,6 +10,7 @@ import {
   pauseEngineInstall,
   refreshEngineCatalog,
   resumeEngineInstall,
+  uninstallEngine,
 } from "@/ipc/engines";
 import { listGroups, listTags } from "@/ipc/groupsTags";
 import { getAllInstanceMetrics, listInstances } from "@/ipc/instances";
@@ -40,6 +41,14 @@ const EMPTY_HOST_METRICS: HostResourceMetrics = {
 
 export type SidebarStatusFilter = "all" | "running" | "stopped" | "remote";
 
+export interface ActiveEngineUninstall {
+  installedId: string;
+  engineType: string;
+  displayName: string;
+  version: string;
+  startedAt: number;
+}
+
 interface RuntimeState {
   catalog: CatalogEngineView[];
   installedEngines: InstalledEngine[];
@@ -54,6 +63,7 @@ interface RuntimeState {
   hostMetrics: HostResourceMetrics;
   installProgress: Record<string, InstallProgressEvent>;
   activeInstalls: Record<string, InstallProgressEvent>;
+  uninstallingEngines: Record<string, ActiveEngineUninstall>;
   logsByInstance: Record<string, LogEntry[]>;
   selectedConnectionKey: string | null; // e.g. "local:<id>" or "remote:<id>"
   activeLogInstanceId: string | null;
@@ -78,6 +88,12 @@ interface RuntimeState {
   pauseInstall: (engineType: string, version: string) => Promise<void>;
   resumeInstall: (engineType: string, version: string) => Promise<void>;
   cancelInstall: (engineType: string, version: string) => Promise<void>;
+  uninstallEngineTracked: (opts: {
+    installedId: string;
+    engineType: string;
+    displayName: string;
+    version: string;
+  }) => Promise<boolean>;
   refreshInstances: () => Promise<void>;
   refreshGroupsAndTags: () => Promise<void>;
   setSelectedConnectionKey: (key: string | null) => void;
@@ -111,6 +127,7 @@ export const useRuntimeStore = create<RuntimeState>((set, get) => ({
   hostMetrics: EMPTY_HOST_METRICS,
   installProgress: {},
   activeInstalls: {},
+  uninstallingEngines: {},
   logsByInstance: {},
   selectedConnectionKey: null,
   activeLogInstanceId: null,
@@ -286,6 +303,47 @@ export const useRuntimeStore = create<RuntimeState>((set, get) => ({
         activeInstalls: { ...s.activeInstalls, [key]: next },
       };
     });
+  },
+
+  uninstallEngineTracked: async ({
+    installedId,
+    engineType,
+    displayName,
+    version,
+  }) => {
+    if (get().uninstallingEngines[installedId]) {
+      return false;
+    }
+    set((s) => ({
+      uninstallingEngines: {
+        ...s.uninstallingEngines,
+        [installedId]: {
+          installedId,
+          engineType,
+          displayName,
+          version,
+          startedAt: Date.now(),
+        },
+      },
+    }));
+    try {
+      await uninstallEngine(installedId);
+      await get().refreshCatalogAndInstalled();
+      toast.info(`Uninstalled ${displayName} v${version}`);
+      return true;
+    } catch (err: unknown) {
+      toast.error(
+        `Cannot uninstall ${displayName}`,
+        err instanceof Error ? err.message : String(err),
+      );
+      return false;
+    } finally {
+      set((s) => {
+        const next = { ...s.uninstallingEngines };
+        delete next[installedId];
+        return { uninstallingEngines: next };
+      });
+    }
   },
 
   refreshInstances: async () => {

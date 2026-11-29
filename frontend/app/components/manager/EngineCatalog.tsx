@@ -22,7 +22,6 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { EngineIcon } from "@/components/ui/engine-icon";
 import { toast } from "@/components/ui/toast";
-import { uninstallEngine } from "@/ipc/engines";
 import {
   compareVersionStrings,
   getEngineUpdateInfo,
@@ -43,22 +42,22 @@ function EngineCard({
   onSelectEngine: (engineType: string) => void;
 }) {
   const activeInstalls = useRuntimeStore((s) => s.activeInstalls);
+  const uninstallingEngines = useRuntimeStore((s) => s.uninstallingEngines);
   const startEngineInstall = useRuntimeStore((s) => s.startEngineInstall);
   const pauseInstall = useRuntimeStore((s) => s.pauseInstall);
   const resumeInstall = useRuntimeStore((s) => s.resumeInstall);
   const cancelInstall = useRuntimeStore((s) => s.cancelInstall);
+  const uninstallEngineTracked = useRuntimeStore(
+    (s) => s.uninstallEngineTracked,
+  );
   const openCreateInstanceModal = useRuntimeStore(
     (s) => s.openCreateInstanceModal,
-  );
-  const refreshCatalogAndInstalled = useRuntimeStore(
-    (s) => s.refreshCatalogAndInstalled,
   );
 
   const recommended =
     engine.versions.find((v) => v.recommended) ?? engine.versions[0];
   const [pickerOpen, setPickerOpen] = React.useState(false);
   const [uninstallOpen, setUninstallOpen] = React.useState(false);
-  const [uninstallingId, setUninstallingId] = React.useState<string | null>(null);
 
   const installedVersions = React.useMemo(
     () => engine.versions.filter((v) => v.installed && v.installed_id),
@@ -73,14 +72,22 @@ function EngineCard({
       ) ?? null,
     [activeInstalls, engine.engine_type],
   );
+  const activeUninstall = React.useMemo(
+    () =>
+      Object.values(uninstallingEngines).find(
+        (u) => u.engineType === engine.engine_type,
+      ) ?? null,
+    [uninstallingEngines, engine.engine_type],
+  );
   const isInstalling = Boolean(activeInstall);
+  const isUninstalling = Boolean(activeUninstall);
   const isPaused = activeInstall?.stage === "paused";
   const isInstalled = engine.versions.some((v) => v.installed);
   const isBuiltInZeroDownload =
     engine.embedded && (recommended?.size_bytes ?? 0) === 0;
 
   const startVersionInstall = async (ver: string) => {
-    if (!ver || isInstalling) return;
+    if (!ver || isInstalling || isUninstalling) return;
     const verObj = engine.versions.find((v) => v.version === ver);
     const isBuiltIn = engine.embedded && (verObj?.size_bytes ?? 0) === 0;
     const isUpd = Boolean(
@@ -101,7 +108,7 @@ function EngineCard({
 
   const handleActionClick = (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (isInstalling || !recommended) return;
+    if (isInstalling || isUninstalling || !recommended) return;
     if (isBuiltInZeroDownload && engine.versions.length <= 1) {
       void startVersionInstall(recommended.version);
       return;
@@ -110,22 +117,15 @@ function EngineCard({
   };
 
   const handleUninstallVersion = async (installedId: string, version: string) => {
-    if (uninstallingId) return;
-    setUninstallingId(installedId);
-    try {
-      await uninstallEngine(installedId);
-      await refreshCatalogAndInstalled();
-      toast.info(`Uninstalled ${engine.display_name} v${version}`);
-      if (installedVersions.length <= 1) {
-        setUninstallOpen(false);
-      }
-    } catch (err: unknown) {
-      toast.error(
-        `Cannot uninstall ${engine.display_name}`,
-        err instanceof Error ? err.message : String(err),
-      );
-    } finally {
-      setUninstallingId(null);
+    if (uninstallingEngines[installedId]) return;
+    const ok = await uninstallEngineTracked({
+      installedId,
+      engineType: engine.engine_type,
+      displayName: engine.display_name,
+      version,
+    });
+    if (ok && installedVersions.length <= 1) {
+      setUninstallOpen(false);
     }
   };
 
@@ -281,6 +281,25 @@ function EngineCard({
               </div>
             </div>
           )}
+          {/* Live Uninstall Progress */}
+          {isUninstalling && activeUninstall && (
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="mt-3 space-y-2 rounded-lg border border-[var(--status-error)]/40 bg-[var(--status-error)]/10 p-2.5"
+            >
+              <div className="flex items-center justify-between gap-2 text-[11px]">
+                <span className="inline-flex min-w-0 items-center gap-1.5 font-medium text-[var(--text-primary)]">
+                  <Loader2 className="h-3 w-3 shrink-0 animate-spin text-[var(--status-error)]" />
+                  <span className="truncate">
+                    Uninstalling {engine.display_name} v{activeUninstall.version}...
+                  </span>
+                </span>
+              </div>
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-canvas)]">
+                <div className="h-full w-1/3 animate-pulse rounded-full bg-[var(--status-error)]" />
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Uniform Card Footer */}
@@ -305,11 +324,15 @@ function EngineCard({
                   type="button"
                   variant="ghost"
                   size="icon"
-                  title={`Uninstall ${engine.display_name}`}
+                  title={
+                    isUninstalling
+                      ? `Uninstalling ${engine.display_name}...`
+                      : `Uninstall ${engine.display_name}`
+                  }
                   aria-label={`Uninstall ${engine.display_name}`}
                   disabled={
                     isInstalling ||
-                    Boolean(uninstallingId) ||
+                    isUninstalling ||
                     installedVersions.length === 0
                   }
                   onClick={(e) => {
@@ -317,14 +340,18 @@ function EngineCard({
                     setUninstallOpen(true);
                   }}
                 >
-                  <Trash2 className="h-3.5 w-3.5 text-[var(--status-error)]" />
+                  {isUninstalling ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--status-error)]" />
+                  ) : (
+                    <Trash2 className="h-3.5 w-3.5 text-[var(--status-error)]" />
+                  )}
                 </Button>
                 {updateInfo.hasUpdateAvailable && (
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
-                    disabled={isInstalling}
+                    disabled={isInstalling || isUninstalling}
                     onClick={handleActionClick}
                   >
                     <ArrowUpCircle className="h-3.5 w-3.5 text-[var(--status-starting)]" />
@@ -334,20 +361,30 @@ function EngineCard({
                 <Button
                   type="button"
                   size="sm"
+                  disabled={isUninstalling}
                   onClick={(e) => {
                     e.stopPropagation();
                     openCreateInstanceModal(engine.engine_type);
                   }}
                 >
-                  <Plus className="h-3.5 w-3.5" />
-                  Create Instance
+                  {isUninstalling ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      Uninstalling...
+                    </>
+                  ) : (
+                    <>
+                      <Plus className="h-3.5 w-3.5" />
+                      Create Instance
+                    </>
+                  )}
                 </Button>
               </>
             ) : (
               <Button
                 type="button"
                 size="sm"
-                disabled={isInstalling || !recommended}
+                disabled={isInstalling || isUninstalling || !recommended}
                 onClick={handleActionClick}
               >
                 {isInstalling ? (
@@ -400,16 +437,15 @@ function EngineCard({
                   type="button"
                   variant="outline"
                   size="sm"
-                  disabled={Boolean(uninstallingId)}
                   onClick={() => setUninstallOpen(false)}
                 >
-                  Cancel
+                  {isUninstalling ? "Close" : "Cancel"}
                 </Button>
                 <Button
                   type="button"
                   variant="destructive"
                   size="sm"
-                  disabled={Boolean(uninstallingId)}
+                  disabled={isUninstalling}
                   onClick={() =>
                     installedVersions[0].installed_id &&
                     void handleUninstallVersion(
@@ -418,8 +454,12 @@ function EngineCard({
                     )
                   }
                 >
-                  <Trash2 className="h-3.5 w-3.5" />
-                  {uninstallingId
+                  {isUninstalling ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Trash2 className="h-3.5 w-3.5" />
+                  )}
+                  {isUninstalling
                     ? "Uninstalling..."
                     : `Uninstall v${installedVersions[0].version}`}
                 </Button>
@@ -447,7 +487,9 @@ function EngineCard({
                       type="button"
                       variant="destructive"
                       size="sm"
-                      disabled={Boolean(uninstallingId)}
+                      disabled={Boolean(
+                        ver.installed_id && uninstallingEngines[ver.installed_id],
+                      )}
                       onClick={() =>
                         ver.installed_id &&
                         void handleUninstallVersion(
@@ -457,7 +499,7 @@ function EngineCard({
                       }
                     >
                       <Trash2 className="h-3.5 w-3.5" />
-                      {uninstallingId === ver.installed_id
+                      {ver.installed_id && uninstallingEngines[ver.installed_id]
                         ? "Removing..."
                         : "Uninstall"}
                     </Button>
@@ -538,7 +580,7 @@ function CatalogSection({
       </button>
 
       {!collapsed && (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
           {engines.map((engine) => (
             <EngineCard
               key={engine.engine_type}

@@ -11,6 +11,46 @@ import type {
 const THEME_STORAGE_KEY = "embedbay-theme";
 const PREFS_STORAGE_KEY = "embedbay-preferences";
 const ONBOARDING_STORAGE_KEY = "embedbay-onboarding-completed";
+const SIDEBAR_OPEN_STORAGE_KEY = "embedbay-sidebar-open";
+const SIDEBAR_WIDTH_STORAGE_KEY = "embedbay-sidebar-width";
+
+export const DEFAULT_SIDEBAR_WIDTH = 192;
+export const MIN_SIDEBAR_WIDTH = 160;
+export const MAX_SIDEBAR_WIDTH = 300;
+
+export function clampSidebarWidth(width: number): number {
+  if (!Number.isFinite(width)) return DEFAULT_SIDEBAR_WIDTH;
+  return Math.round(
+    Math.min(MAX_SIDEBAR_WIDTH, Math.max(MIN_SIDEBAR_WIDTH, width)),
+  );
+}
+
+function readInitialSidebarOpen(): boolean {
+  if (typeof window === "undefined") return true;
+  try {
+    const stored = window.localStorage.getItem(SIDEBAR_OPEN_STORAGE_KEY);
+    if (stored === "false") return false;
+  } catch {
+    // Ignore storage read errors
+  }
+  return true;
+}
+
+function readInitialSidebarWidth(): number {
+  if (typeof window === "undefined") return DEFAULT_SIDEBAR_WIDTH;
+  try {
+    const stored = window.localStorage.getItem(SIDEBAR_WIDTH_STORAGE_KEY);
+    if (stored !== null) {
+      const parsed = Number(stored);
+      if (Number.isFinite(parsed)) {
+        return clampSidebarWidth(parsed);
+      }
+    }
+  } catch {
+    // Ignore storage read errors
+  }
+  return DEFAULT_SIDEBAR_WIDTH;
+}
 
 export const DEFAULT_WORKSPACE_PREFERENCES: WorkspacePreferences = {
   defaultSection: "explorer",
@@ -113,6 +153,8 @@ interface AppState {
   preferences: WorkspacePreferences;
   onboardingCompleted: boolean;
   onboardingOpen: boolean;
+  sidebarOpen: boolean;
+  sidebarWidth: number;
   activeSection: ActivitySection;
   selectedStoreEngine: string | null;
   settingsOpen: boolean;
@@ -126,6 +168,9 @@ interface AppState {
   updatePreferences: (patch: Partial<WorkspacePreferences>) => void;
   setOnboardingOpen: (open: boolean) => void;
   completeOnboarding: () => void;
+  setSidebarOpen: (open: boolean) => void;
+  toggleSidebar: () => void;
+  setSidebarWidth: (width: number) => void;
   setActiveSection: (section: ActivitySection) => void;
   setSelectedStoreEngine: (engineType: string | null) => void;
   openStoreEngine: (engineType: string) => void;
@@ -144,6 +189,8 @@ const initialTheme = readInitialTheme();
 const initialResolved = resolveTheme(initialTheme);
 const initialPreferences = readInitialPreferences();
 const initialOnboardingCompleted = readInitialOnboardingCompleted();
+const initialSidebarOpen = readInitialSidebarOpen();
+const initialSidebarWidth = readInitialSidebarWidth();
 applyThemeToDom(initialResolved);
 
 export const useAppStore = create<AppState>((set) => ({
@@ -152,6 +199,8 @@ export const useAppStore = create<AppState>((set) => ({
   preferences: initialPreferences,
   onboardingCompleted: initialOnboardingCompleted,
   onboardingOpen: false,
+  sidebarOpen: initialSidebarOpen,
+  sidebarWidth: initialSidebarWidth,
   activeSection: initialPreferences.defaultSection,
   selectedStoreEngine: null,
   settingsOpen: false,
@@ -205,6 +254,36 @@ export const useAppStore = create<AppState>((set) => ({
       // Ignore storage write errors
     }
     set({ onboardingCompleted: true, onboardingOpen: false });
+  },
+  setSidebarOpen: (sidebarOpen) => {
+    try {
+      window.localStorage.setItem(
+        SIDEBAR_OPEN_STORAGE_KEY,
+        String(sidebarOpen),
+      );
+    } catch {
+      // Ignore storage write errors
+    }
+    set({ sidebarOpen });
+  },
+  toggleSidebar: () =>
+    set((state) => {
+      const next = !state.sidebarOpen;
+      try {
+        window.localStorage.setItem(SIDEBAR_OPEN_STORAGE_KEY, String(next));
+      } catch {
+        // Ignore storage write errors
+      }
+      return { sidebarOpen: next };
+    }),
+  setSidebarWidth: (width) => {
+    const clamped = clampSidebarWidth(width);
+    try {
+      window.localStorage.setItem(SIDEBAR_WIDTH_STORAGE_KEY, String(clamped));
+    } catch {
+      // Ignore storage write errors
+    }
+    set({ sidebarWidth: clamped });
   },
   setActiveSection: (activeSection) => set({ activeSection }),
   setSelectedStoreEngine: (selectedStoreEngine) => set({ selectedStoreEngine }),

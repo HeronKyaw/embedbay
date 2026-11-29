@@ -30,7 +30,6 @@ import { MetadataDrawer } from "@/components/explorer/MetadataDrawer";
 import { RecordTable } from "@/components/explorer/RecordTable";
 import { SnippetModal } from "@/components/explorer/SnippetModal";
 import { PageHeader } from "@/components/layout/PageHeader";
-import { WorkspaceTabs } from "@/components/layout/WorkspaceTabs";
 import { LogViewer } from "@/components/manager/LogViewer";
 import { FilterBuilder } from "@/components/search/FilterBuilder";
 import { SearchPlayground } from "@/components/search/SearchPlayground";
@@ -95,7 +94,6 @@ function CollectionTabPane({
   engineType,
   readOnly = false,
   onCollectionDeleted,
-  renderVisualizerButton,
   onOpenImportExport,
   onOpenMigrate,
 }: {
@@ -103,8 +101,8 @@ function CollectionTabPane({
   engineType: string;
   readOnly?: boolean;
   onCollectionDeleted: () => void;
-  renderVisualizerButton?: boolean;
   onOpenImportExport?: (
+    connectionKey: string,
     target: ConnectionTarget,
     collection: string,
     schema: CollectionSchema | null,
@@ -118,7 +116,11 @@ function CollectionTabPane({
 }) {
   const updateTab = useTabsStore((s) => s.updateTab);
   const openSearchTab = useTabsStore((s) => s.openSearchTab);
-  const openVisualizerTab = useTabsStore((s) => s.openVisualizerTab);
+  const collectionRevision = useTabsStore((s) =>
+    tab.collection
+      ? (s.collectionRevisions[`${tab.connectionKey}:${tab.collection}`] ?? 0)
+      : 0,
+  );
 
   const [schema, setSchema] = React.useState<CollectionSchema | null>(null);
   const [records, setRecords] = React.useState<VectorRecord[]>([]);
@@ -129,6 +131,7 @@ function CollectionTabPane({
   );
   const [upsertOpen, setUpsertOpen] = React.useState(false);
   const [confirmDeleteCol, setConfirmDeleteCol] = React.useState(false);
+  const [deletingCol, setDeletingCol] = React.useState(false);
   const [indexesOpen, setIndexesOpen] = React.useState(false);
 
   const supportsIndexes =
@@ -175,7 +178,7 @@ function CollectionTabPane({
 
   React.useEffect(() => {
     void loadData();
-  }, [loadData]);
+  }, [loadData, collectionRevision]);
 
   const handleNextPage = () => {
     if (nextCursor) {
@@ -212,8 +215,8 @@ function CollectionTabPane({
     : -1;
 
   return (
-    <div className="flex min-h-0 flex-1 overflow-hidden">
-      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+    <div className="flex w-full flex-col">
+      <div className="flex min-w-0 flex-1 flex-col">
         <CollectionHeader
           schema={schema}
           collectionName={tab.collection ?? ""}
@@ -221,32 +224,16 @@ function CollectionTabPane({
           readOnly={readOnly}
           onRefresh={() => void loadData()}
           onUpsertRecord={() => setUpsertOpen(true)}
-          onOpenSearch={() => {
-            if (!tab.target || !tab.collection) return;
-            openSearchTab(
-              tab.connectionKey,
-              tab.target,
-              tab.collection,
-              tab.collection,
-            );
-          }}
-          onOpenVisualizer={
-            renderVisualizerButton
-              ? () => {
-                  if (!tab.target || !tab.collection) return;
-                  openVisualizerTab(
-                    tab.connectionKey,
-                    tab.target,
-                    tab.collection,
-                    tab.collection,
-                  );
-                }
-              : undefined
-          }
           onOpenImportExport={
             onOpenImportExport && tab.target && tab.collection
               ? () =>
-                  onOpenImportExport(tab.target!, tab.collection!, schema, readOnly)
+                  onOpenImportExport(
+                    tab.connectionKey,
+                    tab.target!,
+                    tab.collection!,
+                    schema,
+                    readOnly,
+                  )
               : undefined
           }
           onOpenMigrate={
@@ -278,6 +265,7 @@ function CollectionTabPane({
           records={records}
           loading={loading}
           readOnly={readOnly}
+          scrollMode="page"
           selectedId={tab.selectedRecord?.id ?? null}
           totalCount={totalCount}
           pageInfo={`Offset ${tab.offset}`}
@@ -384,9 +372,11 @@ function CollectionTabPane({
 
       <Dialog
         open={confirmDeleteCol}
-        onOpenChange={setConfirmDeleteCol}
+        onOpenChange={(next) => {
+          if (!deletingCol) setConfirmDeleteCol(next);
+        }}
         title="Delete Collection"
-        description={`Permanently delete collection "${tab.collection ?? ""}" and all vectors inside it?`}
+        description={`Permanently delete collection "${tab.collection ?? ""}" and all vectors inside it? This action cannot be undone.`}
         maxWidthClass="w-[400px]"
       >
         <div className="flex justify-end gap-2">
@@ -394,6 +384,7 @@ function CollectionTabPane({
             type="button"
             variant="ghost"
             size="sm"
+            disabled={deletingCol}
             onClick={() => setConfirmDeleteCol(false)}
           >
             Cancel
@@ -402,8 +393,10 @@ function CollectionTabPane({
             type="button"
             variant="destructive"
             size="sm"
+            disabled={deletingCol}
             onClick={() => {
-              if (!tab.target || !tab.collection) return;
+              if (!tab.target || !tab.collection || deletingCol) return;
+              setDeletingCol(true);
               void deleteCollection(tab.target, tab.collection)
                 .then(() => {
                   toast.info(`Deleted collection "${tab.collection}"`);
@@ -415,10 +408,13 @@ function CollectionTabPane({
                     "Delete failed",
                     err instanceof Error ? err.message : String(err),
                   ),
-                );
+                )
+                .finally(() => {
+                  setDeletingCol(false);
+                });
             }}
           >
-            Delete Collection
+            {deletingCol ? "Deleting..." : "Delete Collection"}
           </Button>
         </div>
       </Dialog>
@@ -436,6 +432,7 @@ export function ExplorerWorkspace({
   renderVisualizerTab?: (tab: WorkspaceTab) => React.ReactNode;
   renderVisualizerButton?: boolean;
   onOpenImportExport?: (
+    connectionKey: string,
     target: ConnectionTarget,
     collection: string,
     schema: CollectionSchema | null,
@@ -474,14 +471,20 @@ export function ExplorerWorkspace({
   );
 
   const [collectionFilter, setCollectionFilter] = React.useState("");
-  const [switcherOpen, setSwitcherOpen] = React.useState(false);
+  const [switcherTab, setSwitcherTab] = React.useState<
+    "collections" | "connections" | null
+  >(null);
+  const switcherOpen = switcherTab !== null;
   const [createColOpen, setCreateColOpen] = React.useState(false);
   const [deleteColName, setDeleteColName] = React.useState<string | null>(null);
   const [deletingCol, setDeletingCol] = React.useState(false);
   const [connBusy, setConnBusy] = React.useState(false);
   const [connectingKey, setConnectingKey] = React.useState<string | null>(null);
   const [snippetModalOpen, setSnippetModalOpen] = React.useState(false);
-  const switcherBtnRef = React.useRef<HTMLButtonElement | null>(null);
+  const connSwitcherBtnRef = React.useRef<HTMLButtonElement | null>(null);
+  const colSwitcherBtnRef = React.useRef<HTMLButtonElement | null>(null);
+  const activeSwitcherAnchorRef =
+    switcherTab === "collections" ? colSwitcherBtnRef : connSwitcherBtnRef;
   const probeSeqRef = React.useRef(0);
   const mountedRef = React.useRef(true);
   const skipNextAutoRefreshKeyRef = React.useRef<string | null>(null);
@@ -593,7 +596,7 @@ export function ExplorerWorkspace({
   const handleCloseSwitcher = React.useCallback(() => {
     probeSeqRef.current += 1;
     setConnectingKey(null);
-    setSwitcherOpen(false);
+    setSwitcherTab(null);
   }, []);
 
   const handleOpenConnection = async (
@@ -622,14 +625,14 @@ export function ExplorerWorkspace({
       skipNextAutoRefreshKeyRef.current = key;
       setSelectedConnectionKey(key);
       setActiveTabId(null);
-      setSwitcherOpen(false);
+      setSwitcherTab(null);
       return;
     }
 
     setConnectingKey(null);
     setSelectedConnectionKey(key);
     setActiveTabId(null);
-    setSwitcherOpen(false);
+    setSwitcherTab(null);
     if (ready && selectedConnectionKey === key) {
       void refreshConnectionCollections(key, target);
     }
@@ -674,6 +677,9 @@ export function ExplorerWorkspace({
     try {
       await deleteCollection(resolvedConnection.target, deleteColName);
       closeTabsForCollection(resolvedConnection.key, deleteColName);
+      if (activeTab?.collection === deleteColName) {
+        setActiveTabId(null);
+      }
       toast.info(`Deleted collection "${deleteColName}"`);
       setDeleteColName(null);
       await refreshConnectionCollections(
@@ -770,7 +776,7 @@ export function ExplorerWorkspace({
     setConnectingKey(null);
     setSelectedConnectionKey(null);
     setActiveTabId(null);
-    setSwitcherOpen(false);
+    setSwitcherTab(null);
   }, [setActiveTabId, setSelectedConnectionKey]);
 
   const handleExplorerBack = React.useCallback(() => {
@@ -926,52 +932,6 @@ export function ExplorerWorkspace({
     normalizedFilter ? c.name.toLowerCase().includes(normalizedFilter) : true,
   );
 
-  const connectionHasTabs = resolvedConnection
-    ? tabs.some((t) => t.connectionKey === resolvedConnection.key)
-    : false;
-
-  const collectionsLeadingSlot = resolvedConnection ? (
-    <button
-      type="button"
-      role="tab"
-      aria-selected={activeTab === null}
-      onClick={() => setActiveTabId(null)}
-      className={cn(
-        "flex h-7 shrink-0 items-center gap-1.5 rounded-md border px-2.5 text-[11px] font-medium transition-colors cursor-pointer select-none",
-        activeTab === null
-          ? "border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-primary)]"
-          : "border-transparent bg-transparent text-[var(--text-muted)] hover:bg-[var(--bg-elevated)]/60 hover:text-[var(--text-primary)]",
-      )}
-    >
-      <Layers className="h-3 w-3 text-[var(--accent-primary)]" />
-      <span className="leading-none">Collections</span>
-      <span className="inline-flex h-4 min-w-[18px] items-center justify-center rounded-full bg-[var(--bg-canvas)] px-1.5 font-mono text-[10px] leading-none text-[var(--text-muted)]">
-        {collections.length}
-      </span>
-    </button>
-  ) : undefined;
-
-  const renderSwitchTrigger = () => (
-    <button
-      ref={switcherBtnRef}
-      type="button"
-      onClick={() => {
-        setSwitcherOpen((prev) => !prev);
-      }}
-      aria-expanded={switcherOpen}
-      className={cn(
-        "explorer-switcher-trigger shrink-0 inline-flex h-7 items-center gap-1.5 rounded-lg border px-2.5 text-[11px] font-medium transition-colors cursor-pointer",
-        switcherOpen
-          ? "border-[var(--accent-primary)]/50 bg-[var(--bg-elevated)] text-[var(--accent-primary)]"
-          : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]",
-      )}
-    >
-      <Layers className="h-3 w-3" />
-      <span>Switch</span>
-      <ChevronDown className="h-3 w-3" />
-    </button>
-  );
-
   const renderRunToggleButton = () => {
     if (
       !resolvedConnection ||
@@ -1009,13 +969,20 @@ export function ExplorerWorkspace({
     );
   };
 
+  const isCollectionModeTab = Boolean(
+    activeTab &&
+      activeTab.kind !== "logs" &&
+      activeTab.target &&
+      activeTab.collection,
+  );
+
   return (
     <div className="relative flex h-full min-h-0 flex-1 flex-col overflow-hidden">
-      {resolvedConnection && (
-        <div className="shrink-0">
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        {resolvedConnection && (
           <div className="mx-auto max-w-6xl space-y-4 px-6 pt-6 pb-4">
-            {/* Lightweight Breadcrumb & Switcher Row */}
-            <div className="flex items-center gap-2">
+            {/* Interactive Breadcrumb Switcher Row */}
+            <div className="flex flex-wrap items-center gap-1.5">
               <Button
                 type="button"
                 variant="ghost"
@@ -1027,7 +994,76 @@ export function ExplorerWorkspace({
                 Connections
               </Button>
               <span className="text-[var(--border-strong)]">/</span>
-              {renderSwitchTrigger()}
+
+              {/* Connection Segment (click to switch connection) */}
+              <button
+                ref={connSwitcherBtnRef}
+                type="button"
+                onClick={() =>
+                  setSwitcherTab((prev) =>
+                    prev === "connections" ? null : "connections",
+                  )
+                }
+                aria-expanded={switcherTab === "connections"}
+                title="Switch connection"
+                className={cn(
+                  "inline-flex h-7 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors cursor-pointer",
+                  switcherTab === "connections" && "explorer-switcher-trigger",
+                  switcherTab === "connections"
+                    ? "border-[var(--accent-primary)]/50 bg-[var(--bg-elevated)] text-[var(--accent-primary)]"
+                    : activeTab
+                      ? "border-transparent bg-transparent text-[var(--text-secondary)] hover:border-[var(--border-subtle)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
+                      : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--border-strong)]",
+                )}
+              >
+                {resolvedConnection.kind === "remote" ? (
+                  <Globe className="h-3.5 w-3.5 shrink-0 text-[var(--accent-secondary)]" />
+                ) : (
+                  <Database className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" />
+                )}
+                <span className="max-w-[200px] truncate">
+                  {resolvedConnection.name}
+                </span>
+                <ChevronDown className="h-3 w-3 shrink-0 text-[var(--text-muted)]" />
+              </button>
+
+              {activeTab && (
+                <>
+                  <span className="text-[var(--border-strong)]">/</span>
+                  {activeTab.kind === "logs" ? (
+                    <span className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-xs font-semibold text-[var(--text-primary)]">
+                      <Terminal className="h-3 w-3 text-[var(--status-starting)]" />
+                      <span>Logs</span>
+                    </span>
+                  ) : (
+                    <button
+                      ref={colSwitcherBtnRef}
+                      type="button"
+                      onClick={() =>
+                        setSwitcherTab((prev) =>
+                          prev === "collections" ? null : "collections",
+                        )
+                      }
+                      aria-expanded={switcherTab === "collections"}
+                      title="Switch collection"
+                      className={cn(
+                        "inline-flex h-7 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors cursor-pointer",
+                        switcherTab === "collections" &&
+                          "explorer-switcher-trigger",
+                        switcherTab === "collections"
+                          ? "border-[var(--accent-primary)]/50 bg-[var(--bg-elevated)] text-[var(--accent-primary)]"
+                          : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--border-strong)]",
+                      )}
+                    >
+                      <Layers className="h-3 w-3 shrink-0 text-[var(--accent-primary)]" />
+                      <span className="max-w-[220px] truncate font-mono">
+                        {activeTab.collection}
+                      </span>
+                      <ChevronDown className="h-3 w-3 shrink-0 text-[var(--text-muted)]" />
+                    </button>
+                  )}
+                </>
+              )}
             </div>
 
             <PageHeader
@@ -1175,64 +1211,181 @@ export function ExplorerWorkspace({
                 </>
               }
             />
-
-            {/* Inline Open Tabs Strip (only when this connection has open tabs) */}
-            {connectionHasTabs && (
-              <WorkspaceTabs
-                variant="inline"
-                connectionKey={resolvedConnection.key}
-                leadingSlot={collectionsLeadingSlot}
-              />
-            )}
           </div>
-        </div>
-      )}
+        )}
 
       {activeTab ? (
-        <div className="min-h-0 flex-1 overflow-hidden">
-          <div className="mx-auto flex h-full max-w-6xl flex-col overflow-hidden px-6 pb-6 pt-1">
-            {activeTab.kind === "logs" && activeTab.instanceId ? (
+        <div className="mx-auto max-w-6xl px-6 pb-8 pt-1">
+          {activeTab.kind === "logs" && activeTab.instanceId ? (
+            <div className="flex h-[calc(100vh-260px)] min-h-[480px] flex-col overflow-hidden">
               <LogViewer instanceId={activeTab.instanceId} fullHeight />
-            ) : (
-              <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
-                {activeTab.kind === "collection" ? (
-                  <CollectionTabPane
-                    key={activeTab.id}
-                    tab={activeTab}
-                    engineType={activeTabEngineType}
-                    readOnly={activeTabReadOnly}
-                    renderVisualizerButton={renderVisualizerButton}
-                    onOpenImportExport={onOpenImportExport}
-                    onOpenMigrate={onOpenMigrate}
-                    onCollectionDeleted={() => {
-                      const deletedTarget = activeTab.target;
-                      const deletedConnKey = activeTab.connectionKey;
-                      closeTab(activeTab.id);
-                      if (deletedTarget) {
-                        void refreshConnectionCollections(
-                          deletedConnKey,
-                          deletedTarget,
-                        );
+            </div>
+          ) : (
+            <div className="flex flex-col overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+              {/* Integrated Collection-Scoped Mode Switcher */}
+              {isCollectionModeTab && activeTab.target && activeTab.collection && (
+                <div
+                  role="tablist"
+                  aria-label="Collection Views"
+                  className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4"
+                >
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={activeTab.kind === "collection"}
+                      onClick={() =>
+                        openCollectionTab(
+                          activeTab.connectionKey,
+                          activeTab.target!,
+                          activeTab.collection!,
+                          resolvedConnection?.name ?? activeTab.collection!,
+                        )
                       }
-                    }}
-                  />
-                ) : activeTab.kind === "search" ? (
-                  <SearchPlayground
-                    key={activeTab.id}
-                    tab={activeTab}
-                    readOnly={activeTabReadOnly}
-                    onExportSearchResults={onExportSearchResults}
-                  />
-                ) : activeTab.kind === "visualizer" && renderVisualizerTab ? (
-                  renderVisualizerTab(activeTab)
-                ) : null}
-              </div>
-            )}
-          </div>
+                      className={cn(
+                        "relative inline-flex h-10 items-center gap-1.5 px-3 text-xs font-medium transition-colors cursor-pointer",
+                        activeTab.kind === "collection"
+                          ? "text-[var(--text-primary)]"
+                          : "text-[var(--text-muted)] hover:text-[var(--text-primary)]",
+                      )}
+                    >
+                      <Database
+                        className={cn(
+                          "h-3.5 w-3.5",
+                          activeTab.kind === "collection"
+                            ? "text-[var(--accent-primary)]"
+                            : "text-[var(--text-muted)]",
+                        )}
+                      />
+                      <span>Records</span>
+                      {activeTab.kind === "collection" && (
+                        <span className="absolute right-0 bottom-0 left-0 h-0.5 rounded-t bg-[var(--accent-primary)]" />
+                      )}
+                    </button>
+
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={activeTab.kind === "search"}
+                      onClick={() =>
+                        openSearchTab(
+                          activeTab.connectionKey,
+                          activeTab.target!,
+                          activeTab.collection!,
+                          resolvedConnection?.name ?? activeTab.collection!,
+                        )
+                      }
+                      className={cn(
+                        "relative inline-flex h-10 items-center gap-1.5 px-3 text-xs font-medium transition-colors cursor-pointer",
+                        activeTab.kind === "search"
+                          ? "text-[var(--text-primary)]"
+                          : "text-[var(--text-muted)] hover:text-[var(--text-primary)]",
+                      )}
+                    >
+                      <Search
+                        className={cn(
+                          "h-3.5 w-3.5",
+                          activeTab.kind === "search"
+                            ? "text-[var(--accent-ai)]"
+                            : "text-[var(--text-muted)]",
+                        )}
+                      />
+                      <span>Search</span>
+                      {activeTab.kind === "search" && (
+                        <span className="absolute right-0 bottom-0 left-0 h-0.5 rounded-t bg-[var(--accent-ai)]" />
+                      )}
+                    </button>
+
+                    {renderVisualizerButton && (
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={activeTab.kind === "visualizer"}
+                        onClick={() =>
+                          openVisualizerTab(
+                            activeTab.connectionKey,
+                            activeTab.target!,
+                            activeTab.collection!,
+                            resolvedConnection?.name ?? activeTab.collection!,
+                          )
+                        }
+                        className={cn(
+                          "relative inline-flex h-10 items-center gap-1.5 px-3 text-xs font-medium transition-colors cursor-pointer",
+                          activeTab.kind === "visualizer"
+                            ? "text-[var(--text-primary)]"
+                            : "text-[var(--text-muted)] hover:text-[var(--text-primary)]",
+                        )}
+                      >
+                        <ScatterChart
+                          className={cn(
+                            "h-3.5 w-3.5",
+                            activeTab.kind === "visualizer"
+                              ? "text-[var(--accent-secondary)]"
+                              : "text-[var(--text-muted)]",
+                          )}
+                        />
+                        <span>2D/3D</span>
+                        {activeTab.kind === "visualizer" && (
+                          <span className="absolute right-0 bottom-0 left-0 h-0.5 rounded-t bg-[var(--accent-secondary)]" />
+                        )}
+                      </button>
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setActiveTabId(null)}
+                    className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] cursor-pointer"
+                  >
+                    <ArrowLeft className="h-3 w-3" />
+                    All Collections
+                  </button>
+                </div>
+              )}
+
+              {activeTab.kind === "collection" ? (
+                <CollectionTabPane
+                  key={activeTab.id}
+                  tab={activeTab}
+                  engineType={activeTabEngineType}
+                  readOnly={activeTabReadOnly}
+                  onOpenImportExport={onOpenImportExport}
+                  onOpenMigrate={onOpenMigrate}
+                  onCollectionDeleted={() => {
+                    const deletedTarget = activeTab.target;
+                    const deletedConnKey = activeTab.connectionKey;
+                    const deletedCollection = activeTab.collection;
+                    if (deletedCollection) {
+                      closeTabsForCollection(deletedConnKey, deletedCollection);
+                    } else {
+                      closeTab(activeTab.id);
+                    }
+                    setActiveTabId(null);
+                    if (deletedTarget) {
+                      void refreshConnectionCollections(
+                        deletedConnKey,
+                        deletedTarget,
+                      );
+                    }
+                  }}
+                />
+              ) : activeTab.kind === "search" ? (
+                <SearchPlayground
+                  key={activeTab.id}
+                  tab={activeTab}
+                  readOnly={activeTabReadOnly}
+                  onExportSearchResults={onExportSearchResults}
+                />
+              ) : activeTab.kind === "visualizer" && renderVisualizerTab ? (
+                <div className="flex h-[calc(100vh-280px)] min-h-[540px] flex-col overflow-hidden">
+                  {renderVisualizerTab(activeTab)}
+                </div>
+              ) : null}
+            </div>
+          )}
         </div>
       ) : resolvedConnection ? (
-        <div className="min-h-0 flex-1 overflow-y-auto">
-          <div className="mx-auto max-w-6xl space-y-5 px-6 pb-6 pt-1">
+        <div className="mx-auto max-w-6xl space-y-5 px-6 pb-8 pt-1">
             {!resolvedConnection.ready ? (
               <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-surface)] p-12 text-center">
                 <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--status-stopped)]">
@@ -1488,14 +1641,15 @@ export function ExplorerWorkspace({
                 )}
               </>
             )}
-          </div>
         </div>
       ) : null}
+      </div>
 
       <ExplorerFloatingSwitcher
         open={switcherOpen}
+        initialTab={switcherTab ?? undefined}
         onClose={handleCloseSwitcher}
-        anchorRef={switcherBtnRef}
+        anchorRef={activeSwitcherAnchorRef}
         connectionKey={resolvedConnection?.key ?? null}
         connectionName={resolvedConnection?.name ?? null}
         target={resolvedConnection?.target ?? null}

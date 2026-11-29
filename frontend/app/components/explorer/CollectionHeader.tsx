@@ -35,7 +35,7 @@ export function CollectionHeader({
   readOnly?: boolean;
   onRefresh: () => void;
   onUpsertRecord: () => void;
-  onOpenSearch: () => void;
+  onOpenSearch?: () => void;
   onOpenVisualizer?: () => void;
   onOpenImportExport?: () => void;
   onOpenMigrate?: () => void;
@@ -127,15 +127,17 @@ export function CollectionHeader({
             <Plus className="h-3.5 w-3.5" />
             Upsert Record
           </Button>
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={onOpenSearch}
-          >
-            <Search className="h-3.5 w-3.5 text-[var(--accent-ai)]" />
-            Search Playground
-          </Button>
+          {onOpenSearch && (
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={onOpenSearch}
+            >
+              <Search className="h-3.5 w-3.5 text-[var(--accent-ai)]" />
+              Search Playground
+            </Button>
+          )}
           {onOpenVisualizer && (
             <Button
               type="button"

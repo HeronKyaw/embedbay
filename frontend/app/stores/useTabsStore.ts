@@ -57,6 +57,7 @@ interface TabsState {
   collectionsByConnection: Record<string, CollectionSummary[]>;
   loadingConnections: Record<string, boolean>;
   connectionErrors: Record<string, string | null>;
+  collectionRevisions: Record<string, number>;
 
   refreshConnectionsAndProfiles: () => Promise<void>;
   openRemoteModal: (editing?: RemoteConnection | null) => void;
@@ -65,6 +66,7 @@ interface TabsState {
     connectionKey: string,
     target: ConnectionTarget,
   ) => Promise<{ ok: boolean; error?: string }>;
+  bumpCollectionRevision: (connectionKey: string, collection: string) => void;
   clearConnectionError: (connectionKey: string) => void;
   toggleConnectionExpanded: (
     connectionKey: string,
@@ -179,6 +181,18 @@ export const useTabsStore = create<TabsState>((set, get) => ({
   collectionsByConnection: {},
   loadingConnections: {},
   connectionErrors: {},
+  collectionRevisions: {},
+
+  bumpCollectionRevision: (connectionKey, collection) =>
+    set((s) => {
+      const key = `${connectionKey}:${collection}`;
+      return {
+        collectionRevisions: {
+          ...s.collectionRevisions,
+          [key]: (s.collectionRevisions[key] ?? 0) + 1,
+        },
+      };
+    }),
 
   refreshConnectionsAndProfiles: async () => {
     const [remoteConnections, embeddingProfiles] = await Promise.all([
@@ -268,7 +282,7 @@ export const useTabsStore = create<TabsState>((set, get) => ({
       };
     }),
 
-  openCollectionTab: (connectionKey, target, collection, labelPrefix) => {
+  openCollectionTab: (connectionKey, target, collection, _labelPrefix) => {
     const id = `col:${connectionKey}:${collection}`;
     const existing = get().tabs.find((t) => t.id === id);
     if (existing) {
@@ -278,7 +292,7 @@ export const useTabsStore = create<TabsState>((set, get) => ({
     const tab = makeDefaultTab({
       id,
       kind: "collection",
-      title: `${labelPrefix} / ${collection}`,
+      title: collection,
       connectionKey,
       target,
       collection,
@@ -290,17 +304,32 @@ export const useTabsStore = create<TabsState>((set, get) => ({
     connectionKey,
     target,
     collection,
-    labelPrefix,
+    _labelPrefix,
     seedRecord,
   ) => {
-    const id = seedRecord
-      ? `search:${connectionKey}:${collection}:sim-${Date.now()}`
-      : `search:${connectionKey}:${collection}`;
-    const existing = !seedRecord
-      ? get().tabs.find((t) => t.id === id)
-      : undefined;
+    const id = `search:${connectionKey}:${collection}`;
+    const vectorText =
+      seedRecord?.vector && seedRecord.vector.length > 0
+        ? JSON.stringify(seedRecord.vector)
+        : "";
+    const existing = get().tabs.find((t) => t.id === id);
     if (existing) {
-      set({ activeTabId: existing.id });
+      if (seedRecord) {
+        set((s) => ({
+          tabs: s.tabs.map((t) =>
+            t.id === id
+              ? {
+                  ...t,
+                  searchMode: "vector",
+                  searchVectorText: vectorText,
+                }
+              : t,
+          ),
+          activeTabId: existing.id,
+        }));
+      } else {
+        set({ activeTabId: existing.id });
+      }
       return;
     }
 
@@ -311,16 +340,10 @@ export const useTabsStore = create<TabsState>((set, get) => ({
       preferredId && profiles.some((p) => p.id === preferredId)
         ? preferredId
         : (profiles[0]?.id ?? "");
-    const vectorText =
-      seedRecord?.vector && seedRecord.vector.length > 0
-        ? JSON.stringify(seedRecord.vector)
-        : "";
     const tab = makeDefaultTab({
       id,
       kind: "search",
-      title: seedRecord
-        ? `Similar: ${seedRecord.id.slice(0, 10)}`
-        : `Search · ${labelPrefix}/${collection}`,
+      title: "Search",
       connectionKey,
       target,
       collection,
@@ -331,7 +354,7 @@ export const useTabsStore = create<TabsState>((set, get) => ({
     set((s) => ({ tabs: [...s.tabs, tab], activeTabId: tab.id }));
   },
 
-  openVisualizerTab: (connectionKey, target, collection, labelPrefix) => {
+  openVisualizerTab: (connectionKey, target, collection, _labelPrefix) => {
     const id = `vis:${connectionKey}:${collection}`;
     const existing = get().tabs.find((t) => t.id === id);
     if (existing) {
@@ -341,7 +364,7 @@ export const useTabsStore = create<TabsState>((set, get) => ({
     const tab = makeDefaultTab({
       id,
       kind: "visualizer",
-      title: `3D Map · ${labelPrefix}/${collection}`,
+      title: "2D/3D",
       connectionKey,
       target,
       collection,
@@ -349,7 +372,7 @@ export const useTabsStore = create<TabsState>((set, get) => ({
     set((s) => ({ tabs: [...s.tabs, tab], activeTabId: tab.id }));
   },
 
-  openLogsTab: (instanceId, name) => {
+  openLogsTab: (instanceId, _name) => {
     const id = `logs:${instanceId}`;
     const existing = get().tabs.find((t) => t.id === id);
     if (existing) {
@@ -359,7 +382,7 @@ export const useTabsStore = create<TabsState>((set, get) => ({
     const tab = makeDefaultTab({
       id,
       kind: "logs",
-      title: `Logs · ${name}`,
+      title: "Logs",
       connectionKey: `local:${instanceId}`,
       instanceId,
     });

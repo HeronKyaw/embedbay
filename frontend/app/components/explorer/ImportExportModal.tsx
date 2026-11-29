@@ -1,11 +1,11 @@
 import * as React from "react";
-import { listen } from "@tauri-apps/api/event";
 import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
 import {
   Download,
   FileText,
   FolderOpen,
   Loader2,
+  Minimize2,
   Sparkles,
   Upload,
   X,
@@ -24,15 +24,16 @@ import {
   type ChunkStrategy,
   type DocumentChunkPreview,
   type TransferFormat,
-  type TransferProgressEvent,
 } from "@/ipc/transfer";
 import { cn } from "@/lib/utils";
 import { useTabsStore } from "@/stores/useTabsStore";
+import { useTransferStore } from "@/stores/useTransferStore";
 import type { ConnectionTarget, VectorRecord } from "@/types/explorer";
 
 export function ImportExportModal({
   open,
   onOpenChange,
+  connectionKey = null,
   target,
   collection,
   searchRecords,
@@ -41,13 +42,21 @@ export function ImportExportModal({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  connectionKey?: string | null;
   target: ConnectionTarget | null;
   collection: string | null;
   searchRecords?: VectorRecord[] | null;
   readOnly?: boolean;
-  onImported?: () => void;
+  onImported?: (
+    connectionKey: string | null,
+    target: ConnectionTarget | null,
+    collection: string | null,
+  ) => void;
 }) {
   const embeddingProfiles = useTabsStore((s) => s.embeddingProfiles);
+  const activeJob = useTransferStore((s) => s.activeJob);
+  const startJob = useTransferStore((s) => s.startJob);
+  const clearJob = useTransferStore((s) => s.clearJob);
 
   const [mode, setMode] = React.useState<"import" | "export" | "documents">(
     searchRecords || readOnly ? "export" : "import",
@@ -60,9 +69,6 @@ export function ImportExportModal({
   const [embeddingProfileId, setEmbeddingProfileId] = React.useState("");
   const [includeVectors, setIncludeVectors] = React.useState(true);
   const [exportLimit, setExportLimit] = React.useState(5000);
-  const [progress, setProgress] =
-    React.useState<TransferProgressEvent | null>(null);
-  const [busy, setBusy] = React.useState(false);
 
   // Document ingestion state
   const [docPaths, setDocPaths] = React.useState<string[]>([]);
@@ -76,13 +82,24 @@ export function ImportExportModal({
   const [previewing, setPreviewing] = React.useState(false);
   const wasOpenRef = React.useRef(false);
 
+  const busy = activeJob !== null;
+  const progress = activeJob?.progress ?? null;
+  const progressPercent =
+    progress && progress.total > 0
+      ? Math.min(100, Math.max(0, (progress.processed / progress.total) * 100))
+      : null;
+
   React.useEffect(() => {
     const justOpened = open && !wasOpenRef.current;
     wasOpenRef.current = open;
     if (!justOpened) return;
+    if (useTransferStore.getState().activeJob) {
+      const job = useTransferStore.getState().activeJob!;
+      setMode(job.kind);
+      return;
+    }
     setMode(searchRecords || readOnly ? "export" : "import");
     setFilePath("");
-    setProgress(null);
     setDocPaths([]);
     setChunkPreview(null);
     setDocProfileId(embeddingProfiles[0]?.id ?? "");
@@ -94,18 +111,18 @@ export function ImportExportModal({
     }
   }, [open, docProfileId, embeddingProfiles]);
 
-  React.useEffect(() => {
-    if (!open || !isTauriRuntime()) return;
-    let unlisten: (() => void) | undefined;
-    void listen<TransferProgressEvent>("transfer-progress", (e) => {
-      setProgress(e.payload);
-    }).then((fn) => {
-      unlisten = fn;
-    });
-    return () => {
-      unlisten?.();
-    };
-  }, [open]);
+  const handleDialogOpenChange = React.useCallback(
+    (nextOpen: boolean) => {
+      if (open && !nextOpen && useTransferStore.getState().activeJob) {
+        toast.info(
+          "Running in background",
+          "Track live progress from the activity button in the top bar.",
+        );
+      }
+      onOpenChange(nextOpen);
+    },
+    [open, onOpenChange],
+  );
 
   const refreshChunkPreview = React.useCallback(
     async (
@@ -230,11 +247,20 @@ export function ImportExportModal({
         toast.error("Select at least one file/folder and an embedding profile");
         return;
       }
-      setBusy(true);
+      const jobConnKey = connectionKey;
+      const jobTarget = target;
+      const jobCollection = collection;
+      const jobId = startJob({
+        kind: "documents",
+        connectionKey: jobConnKey,
+        target: jobTarget,
+        collection: jobCollection,
+        readOnly,
+      });
       try {
         const res = await ingestDocuments(
-          target,
-          collection,
+          jobTarget,
+          jobCollection,
           docPaths,
           {
             strategy: chunkStrategy,
@@ -247,26 +273,35 @@ export function ImportExportModal({
           `Ingested ${res.chunks_ingested} chunk(s) from ${res.files_processed} file(s)`,
           res.failed > 0 ? `${res.failed} failed` : undefined,
         );
-        onImported?.();
+        onImported?.(jobConnKey, jobTarget, jobCollection);
+        clearJob(jobId);
         onOpenChange(false);
       } catch (err: unknown) {
+        clearJob(jobId);
         toast.error(
           "Document ingestion failed",
           err instanceof Error ? err.message : String(err),
         );
-      } finally {
-        setBusy(false);
       }
       return;
     }
 
     if (!filePath.trim()) return;
-    setBusy(true);
+    const jobConnKey = connectionKey;
+    const jobTarget = target;
+    const jobCollection = collection ?? "records";
+    const jobId = startJob({
+      kind: mode,
+      connectionKey: jobConnKey,
+      target: jobTarget,
+      collection: jobCollection,
+      readOnly,
+    });
     try {
       if (mode === "import") {
-        if (!target || !collection) return;
+        if (!jobTarget || !collection) return;
         const res = await importRecords(
-          target,
+          jobTarget,
           collection,
           filePath.trim(),
           format,
@@ -281,7 +316,8 @@ export function ImportExportModal({
           `Imported ${res.imported} record(s)`,
           res.failed > 0 ? `${res.failed} failed` : undefined,
         );
-        onImported?.();
+        onImported?.(jobConnKey, jobTarget, collection);
+        clearJob(jobId);
         onOpenChange(false);
       } else if (searchRecords) {
         const res = await exportSearchResults(
@@ -291,10 +327,11 @@ export function ImportExportModal({
           includeVectors,
         );
         toast.success(`Exported ${res.exported} search results`);
+        clearJob(jobId);
         onOpenChange(false);
-      } else if (target && collection) {
+      } else if (jobTarget && collection) {
         const res = await exportRecords(
-          target,
+          jobTarget,
           collection,
           filePath.trim(),
           format,
@@ -303,26 +340,26 @@ export function ImportExportModal({
           null,
         );
         toast.success(`Exported ${res.exported} record(s) to ${res.dest_path}`);
+        clearJob(jobId);
         onOpenChange(false);
       }
     } catch (err: unknown) {
+      clearJob(jobId);
       toast.error(
         `${mode === "import" ? "Import" : "Export"} failed`,
         err instanceof Error ? err.message : String(err),
       );
-    } finally {
-      setBusy(false);
     }
   };
 
   return (
     <Dialog
       open={open}
-      onOpenChange={onOpenChange}
+      onOpenChange={handleDialogOpenChange}
       title={
         searchRecords
           ? "Export Search Results"
-          : `Import / Export · ${collection ?? ""}`
+          : `Import / Export · ${collection ?? activeJob?.collection ?? ""}`
       }
       description="Batch import JSONL/CSV records, chunk & embed Markdown/Text documents, or export snapshots."
       maxWidthClass={mode === "documents" ? "w-[min(92vw,680px)]" : "w-[540px]"}
@@ -689,9 +726,42 @@ export function ImportExportModal({
           </>
         )}
 
-        {progress && (
-          <div className="rounded-md border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/10 px-3 py-2 text-[11px] text-[var(--text-primary)]">
-            {progress.message} ({progress.processed}/{progress.total})
+        {busy && (
+          <div className="space-y-1.5 rounded-lg border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/10 px-3 py-2.5 text-[11px] text-[var(--text-primary)]">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex min-w-0 items-center gap-1.5 font-medium">
+                <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-[var(--accent-primary)]" />
+                <span className="truncate">
+                  {progress?.message ||
+                    (activeJob?.kind === "documents"
+                      ? `Chunking & embedding for ${activeJob.collection}...`
+                      : activeJob?.kind === "import"
+                        ? `Importing into ${activeJob.collection}...`
+                        : `Exporting ${activeJob?.collection ?? "records"}...`)}
+                </span>
+              </span>
+              {progress && progress.total > 0 && (
+                <span className="shrink-0 font-mono text-[10px] text-[var(--accent-primary)]">
+                  {progress.processed}/{progress.total}
+                  {progressPercent != null
+                    ? ` (${Math.round(progressPercent)}%)`
+                    : ""}
+                </span>
+              )}
+            </div>
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-canvas)]">
+              <div
+                className={cn(
+                  "h-full rounded-full bg-[var(--accent-primary)] transition-all duration-150",
+                  progressPercent == null && "w-1/3 animate-pulse",
+                )}
+                style={
+                  progressPercent != null
+                    ? { width: `${Math.max(4, progressPercent)}%` }
+                    : undefined
+                }
+              />
+            </div>
           </div>
         )}
 
@@ -700,9 +770,16 @@ export function ImportExportModal({
             type="button"
             variant="ghost"
             size="sm"
-            onClick={() => onOpenChange(false)}
+            onClick={() => handleDialogOpenChange(false)}
           >
-            Cancel
+            {busy ? (
+              <>
+                <Minimize2 className="h-3.5 w-3.5" />
+                Run in Background
+              </>
+            ) : (
+              "Cancel"
+            )}
           </Button>
           {mode === "documents" ? (
             <Button
