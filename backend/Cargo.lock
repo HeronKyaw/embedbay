@@ -1214,6 +1214,7 @@ dependencies = [
  "futures-util",
  "hex",
  "keyring",
+ "libc",
  "mysql_async",
  "redis",
  "reqwest 0.12.28",

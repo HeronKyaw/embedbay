@@ -255,4 +255,43 @@ describe("Engine Store & Local Runtimes", () => {
       expect(screen.getByText("QA Qdrant Secondary")).toBeInTheDocument();
     });
   });
+
+  it("displays unsupported engines in Engine Store with disabled install and detail notice", async () => {
+    state.catalog.push({
+      engine_type: "mariadb",
+      display_name: "MariaDB 11.8 Vector",
+      description: "Portable MariaDB LTS relational server with VECTOR columns.",
+      tier: 1,
+      embedded: false,
+      runtime_kind: "sql_portable",
+      ram_hint: "~80-200 MB",
+      category: "sql_vector",
+      install_notice: null,
+      default_port: 3306,
+      default_grpc_port: null,
+      supported_on_current_platform: false,
+      supported_platforms: ["Windows", "Linux"],
+      versions: [],
+    });
+
+    const user = userEvent.setup();
+    render(<App />);
+
+    const nav = await screen.findByLabelText("Primary Navigation");
+    await user.click(within(nav).getByRole("button", { name: /Engine Store/i }));
+
+    expect(await screen.findByText("MariaDB 11.8 Vector")).toBeInTheDocument();
+    expect(screen.getByText("Not on this device")).toBeInTheDocument();
+    const unsupportedBtn = screen.getByRole("button", { name: /^Unsupported$/i });
+    expect(unsupportedBtn).toBeDisabled();
+
+    // Open detail page and verify compatibility banner + disabled install button
+    await user.click(screen.getByText("MariaDB 11.8 Vector"));
+    expect(
+      await screen.findByRole("button", { name: /Not Supported on This Device/i }),
+    ).toBeDisabled();
+    expect(
+      screen.getByText(/Supported local platforms: Windows, Linux/i),
+    ).toBeInTheDocument();
+  });
 });

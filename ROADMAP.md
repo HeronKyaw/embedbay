@@ -27,7 +27,17 @@ EmbedBay is a zero-Docker native vector database manager, runtime supervisor, an
 
 ---
 
-## v0.2 — Engine & Ingestion Depth
+## v0.2 — macOS & Linux Support
+
+- **POSIX Process Supervision (`backend/src/platform/{unix,macos,linux}.rs`):** Process-group isolation (`process_group(0)`), executable permission handling (`0o755`), graceful `SIGTERM` and process-tree `SIGKILL` shutdown for bundled-JDK / child-tree engines, plus macOS Keychain and Linux Secret Service credential storage.
+- **Unix Archive & Provider Compatibility:** Preserve Unix executable mode bits on `.tar.gz`/`.zip` extraction, Zip-Slip-safe internal symlink support for shared libraries and JDK bundles, and isolated Unix socket paths for PostgreSQL and MariaDB.
+- **Engine Store Device Compatibility Indicators:** Display all engines across every OS with clear per-device support badges and disabled local install for OS-unsupported binaries (while keeping Remote Explorer connections available).
+- **Multi-OS Engine Catalog (`manifests/engines.json`):** Verified SHA-256 artifacts for Apple Silicon (`aarch64-apple-darwin`), Intel Mac (`x86_64-apple-darwin`), and Linux (`x86_64-unknown-linux-gnu`), plus an on-demand `pgvector` extension build workflow for macOS and Linux.
+- **Native Desktop UX & Universal Packaging:** macOS overlay titlebar alignment + Dock reopen, `.icns` icon bundle, unsigned macOS `.dmg` (Apple Silicon & Intel), Linux `.AppImage` (universal, including Fedora), `.rpm` (Fedora), `.deb` (Ubuntu/Debian), and unified Ed25519-signed `latest.json` auto-updates.
+
+---
+
+## v0.3 — Engine & Ingestion Depth
 
 - **Native Binary `.lance` & `.parquet` Support:** Integrate native `lancedb` / Arrow binary table reader/writer and `.parquet` import/export.
 - **Zero-Setup Local ONNX Embeddings (`local_onnx`):** On-demand Engine Store download for local ONNX embedding models without requiring an external daemon.
@@ -40,4 +50,3 @@ EmbedBay is a zero-Docker native vector database manager, runtime supervisor, an
 
 - **Local MCP Server Integration:** Expose managed local instances and read/search collections as Model Context Protocol (MCP) tools for AI coding agents.
 - **Hybrid Search, Named Vectors & Reranking:** Dense + sparse/BM25 fusion (RRF), multi-vector / named-vector schema support, and cross-encoder reranking profiles.
-- **macOS & Linux Support:** Complete `backend/src/platform/macos.rs` and `backend/src/platform/linux.rs`, multi-OS engine manifests, and automated CI release builds.

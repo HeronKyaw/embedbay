@@ -1,0 +1,79 @@
+name: Build Portable pgvector Extensions (Linux & macOS)
+
+# On-demand workflow: run manually ONLY when bumping PostgreSQL or pgvector versions.
+# Compiles pgvector from official upstream source against portable PostgreSQL 17 headers
+# and attaches versioned .tar.gz extension bundles to a GitHub Release so EmbedBay's
+# manifests/engines.json can download and SHA-256 verify them on Linux & macOS.
+on:
+  workflow_dispatch:
+    inputs:
+      pg_version:
+        description: "PostgreSQL version (matching theseus-rs/postgresql-binaries tag)"
+        required: true
+        default: "17.9.0"
+      pgvector_version:
+        description: "pgvector release tag (without leading v)"
+        required: true
+        default: "0.8.6"
+
+jobs:
+  build-pgvector:
+    name: Build pgvector ${{ inputs.pgvector_version }} (${{ matrix.target }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            pg_asset: postgresql-17.9.0-x86_64-unknown-linux-gnu.tar.gz
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            pg_asset: postgresql-17.9.0-aarch64-apple-darwin.tar.gz
+          - os: macos-latest
+            target: x86_64-apple-darwin
+            pg_asset: postgresql-17.9.0-x86_64-apple-darwin.tar.gz
+
+    steps:
+      - name: Download portable PostgreSQL binaries
+        shell: bash
+        run: |
+          mkdir -p pg-dist pgvector-src stage/lib stage/share/extension
+          PG_URL="https://github.com/theseus-rs/postgresql-binaries/releases/download/${{ inputs.pg_version }}/postgresql-${{ inputs.pg_version }}-${{ matrix.target }}.tar.gz"
+          curl -fSL "$PG_URL" -o pg.tar.gz
+          tar -xzf pg.tar.gz -C pg-dist
+
+      - name: Download & compile pgvector
+        shell: bash
+        run: |
+          PG_CONFIG="$(find "$(pwd)/pg-dist" -name pg_config -type f | head -n 1)"
+          chmod +x "$PG_CONFIG"
+          curl -fSL "https://github.com/pgvector/pgvector/archive/refs/tags/v${{ inputs.pgvector_version }}.tar.gz" -o pgvector.tar.gz
+          tar -xzf pgvector.tar.gz --strip-components=1 -C pgvector-src
+          cd pgvector-src
+          if [[ "${{ matrix.target }}" == "x86_64-apple-darwin" ]]; then
+            make PG_CONFIG="$PG_CONFIG" OPTFLAGS="" CFLAGS="-arch x86_64" LDFLAGS="-arch x86_64"
+          else
+            make PG_CONFIG="$PG_CONFIG" OPTFLAGS=""
+          fi
+          cp vector.so vector.dylib ../stage/lib/ 2>/dev/null || true
+          cp vector.control sql/vector--*.sql ../stage/share/extension/
+
+      - name: Package & checksum extension tarball
+        shell: bash
+        run: |
+          OUT="pgvector-v${{ inputs.pgvector_version }}-pg${{ inputs.pg_version }}-${{ matrix.target }}.tar.gz"
+          tar -czf "$OUT" -C stage .
+          if command -v sha256sum >/dev/null 2>&1; then
+            sha256sum "$OUT" | tee "${OUT}.sha256"
+          else
+            shasum -a 256 "$OUT" | tee "${OUT}.sha256"
+          fi
+
+      - name: Upload built extension artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: pgvector-${{ matrix.target }}
+          path: |
+            pgvector-v*.tar.gz
+            pgvector-v*.tar.gz.sha256

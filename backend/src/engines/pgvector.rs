@@ -79,14 +79,23 @@ impl EngineProvider for PgVectorProvider {
             .and_then(|v| v.as_u64())
             .unwrap_or(32);
 
+        #[cfg(unix)]
+        let unix_socket_line = format!(
+            "unix_socket_directories = '{}'\n",
+            instance_root.to_string_lossy().replace('\'', "''")
+        );
+        #[cfg(not(unix))]
+        let unix_socket_line = String::new();
+
         let auto_conf = format!(
             "# Managed by EmbedBay\n\
              listen_addresses = '{}'\n\
              port = {}\n\
              shared_buffers = '{}'\n\
              max_connections = {}\n\
-             logging_collector = off\n",
-            instance.host, instance.port, shared_buffers, max_connections
+             logging_collector = off\n\
+             {}",
+            instance.host, instance.port, shared_buffers, max_connections, unix_socket_line
         );
         fs::write(data_dir.join("postgresql.auto.conf"), auto_conf)?;
 

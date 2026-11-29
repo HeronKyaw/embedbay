@@ -76,6 +76,12 @@ function EngineCard({
   const isInstalling = Boolean(activeInstall);
   const isPaused = activeInstall?.stage === "paused";
   const isInstalled = engine.versions.some((v) => v.installed);
+  const isSupported =
+    engine.supported_on_current_platform ?? engine.versions.length > 0;
+  const supportedPlatformsLabel =
+    engine.supported_platforms && engine.supported_platforms.length > 0
+      ? engine.supported_platforms.join(" · ")
+      : null;
   const isBuiltInZeroDownload =
     engine.embedded && (recommended?.size_bytes ?? 0) === 0;
 
@@ -180,6 +186,18 @@ function EngineCard({
                   Installed
                 </Badge>
               )
+            ) : !isSupported ? (
+              <Badge
+                variant="default"
+                className="shrink-0 border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[var(--text-muted)]"
+                title={
+                  supportedPlatformsLabel
+                    ? `Local install available on: ${supportedPlatformsLabel}. Remote connections remain supported.`
+                    : "Local install is not available for this OS/architecture."
+                }
+              >
+                Not on this device
+              </Badge>
             ) : (
               recommended && (
                 <span className="shrink-0 font-mono text-[10px] text-[var(--text-muted)]">
@@ -286,13 +304,17 @@ function EngineCard({
         {/* Uniform Card Footer */}
         <div className="mt-4 flex items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-3">
           <span className="truncate font-mono text-[10px] text-[var(--text-muted)]">
-            {isBuiltInZeroDownload
-              ? "Built-in · Zero daemon"
-              : `${recommended ? formatBytes(recommended.size_bytes) : "—"} · :${engine.default_port}${
-                  engine.versions.length > 1
-                    ? ` · ${engine.versions.length} versions`
-                    : ""
-                }`}
+            {!isSupported
+              ? supportedPlatformsLabel
+                ? `Local: ${supportedPlatformsLabel}`
+                : "Unsupported platform"
+              : isBuiltInZeroDownload
+                ? "Built-in · Zero daemon"
+                : `${recommended ? formatBytes(recommended.size_bytes) : "—"} · :${engine.default_port}${
+                    engine.versions.length > 1
+                      ? ` · ${engine.versions.length} versions`
+                      : ""
+                  }`}
           </span>
 
           <div
@@ -343,6 +365,20 @@ function EngineCard({
                   Create Instance
                 </Button>
               </>
+            ) : !isSupported ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled
+                title={
+                  supportedPlatformsLabel
+                    ? `Local runtime is only available on ${supportedPlatformsLabel}. You can still connect to a remote server in Vector Explorer.`
+                    : "Not supported on this device."
+                }
+              >
+                Unsupported
+              </Button>
             ) : (
               <Button
                 type="button"

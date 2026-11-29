@@ -1,23 +1,25 @@
 use std::path::Path;
 
-// Phase 7 (Linux Priority 3) stubs.
-// Full implementation will set POSIX process groups, chmod +x (0o755),
-// and send SIGTERM/SIGINT on graceful stop.
+use super::unix;
 
-pub fn configure_std_command(_cmd: &mut std::process::Command) {}
-
-pub fn configure_tokio_command(_cmd: &mut tokio::process::Command) {}
-
-pub fn ensure_executable(_path: &Path) -> Result<(), String> {
-    Err("Linux platform executable permission helper not yet implemented (Phase 7)".to_string())
+pub fn configure_std_command(cmd: &mut std::process::Command) {
+    unix::configure_std_command(cmd);
 }
 
-pub fn graceful_stop_process(_pid: u32) -> Result<(), String> {
-    Err("Linux graceful stop not yet implemented (Phase 7)".to_string())
+pub fn configure_tokio_command(cmd: &mut tokio::process::Command) {
+    unix::configure_tokio_command(cmd);
 }
 
-pub fn force_kill_process_tree(_pid: u32) -> Result<(), String> {
-    Err("Linux process tree kill not yet implemented (Phase 7)".to_string())
+pub fn ensure_executable(path: &Path) -> Result<(), String> {
+    unix::ensure_executable(path)
+}
+
+pub fn graceful_stop_process(pid: u32) -> Result<(), String> {
+    unix::graceful_stop_process(pid)
+}
+
+pub fn force_kill_process_tree(pid: u32) -> Result<(), String> {
+    unix::force_kill_process_tree(pid)
 }
 
 pub fn open_path_in_file_manager(path: &Path) -> Result<(), String> {

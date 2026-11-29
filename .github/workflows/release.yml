@@ -1,0 +1,162 @@
+name: Release EmbedBay (Windows, macOS & Linux)
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+
+jobs:
+  prepare-release-notes:
+    name: Prepare Release Notes
+    runs-on: ubuntu-22.04
+    outputs:
+      body: ${{ steps.notes.outputs.body }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Extract CHANGELOG section
+        id: notes
+        shell: bash
+        run: |
+          VERSION=$(node -p "require('./backend/tauri.conf.json').version")
+          SECTION=""
+          if [ -f CHANGELOG.md ]; then
+            SECTION=$(awk -v ver="$VERSION" '
+              BEGIN { in_sec = 0 }
+              $0 ~ "^##[[:space:]]+v?" ver "([[:space:]]|$)" { in_sec = 1; next }
+              in_sec && /^##[[:space:]]+/ { exit }
+              in_sec { print }
+            ' CHANGELOG.md)
+          fi
+          if [ -z "$SECTION" ]; then
+            PREV_TAG=$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || true)
+            if [ -n "$PREV_TAG" ]; then
+              SECTION="### Changes"$'\n'"$(git log "${PREV_TAG}..HEAD" --pretty=format:'- %s' --no-merges)"
+            else
+              SECTION="### Changes"$'\n'"$(git log -n 10 --pretty=format:'- %s' --no-merges)"
+            fi
+          fi
+
+          FOOTER=$(cat <<EOF
+
+---
+### Downloads
+- **Windows (\`x64\`):** \`EmbedBay_${VERSION}_x64-setup.exe\` (NSIS, recommended per-user) or \`EmbedBay_${VERSION}_x64_en-US.msi\` (WiX)
+- **macOS (Apple Silicon & Intel):** \`EmbedBay_${VERSION}_aarch64.dmg\` (Apple Silicon) or \`EmbedBay_${VERSION}_x64.dmg\` (Intel). Unsigned community build — after dragging to \`/Applications\`, run \`xattr -cr /Applications/EmbedBay.app\` once before first launch.
+- **Linux (\`x64\`):** \`EmbedBay_${VERSION}_amd64.AppImage\` (universal — Fedora, Ubuntu, Arch, openSUSE), \`EmbedBay-${VERSION}-1.x86_64.rpm\` (Fedora/RHEL), or \`EmbedBay_${VERSION}_amd64.deb\` (Ubuntu/Debian).
+
+In-app updates are Ed25519-verified; see [CODE_SIGNING_POLICY.md](https://github.com/HeronKyaw/embedbay/blob/main/CODE_SIGNING_POLICY.md).
+EOF
+          )
+
+          {
+            echo "body<<EOF_RELEASE_NOTES"
+            printf "%s\n%s\n" "$SECTION" "$FOOTER"
+            echo "EOF_RELEASE_NOTES"
+          } >> "$GITHUB_OUTPUT"
+
+  release:
+    name: Build & Publish (${{ matrix.label }})
+    needs: prepare-release-notes
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: Windows x64
+            os: windows-latest
+            rust_target: x86_64-pc-windows-msvc
+            tauri_args: "--bundles nsis,msi"
+            run_frontend_tests: true
+          - label: macOS Apple Silicon (aarch64)
+            os: macos-latest
+            rust_target: aarch64-apple-darwin
+            tauri_args: "--target aarch64-apple-darwin --bundles dmg,app"
+            run_frontend_tests: false
+          - label: macOS Intel (x64)
+            os: macos-latest
+            rust_target: x86_64-apple-darwin
+            tauri_args: "--target x86_64-apple-darwin --bundles dmg,app"
+            run_frontend_tests: false
+          - label: Linux x64 (AppImage, RPM, DEB)
+            os: ubuntu-22.04
+            rust_target: x86_64-unknown-linux-gnu
+            tauri_args: "--bundles appimage,deb,rpm"
+            run_frontend_tests: false
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Linux Tauri & packaging dependencies
+        if: matrix.os == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libappindicator3-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            libsecret-1-dev \
+            patchelf \
+            rpm
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: |
+            package-lock.json
+            frontend/package-lock.json
+
+      - name: Install Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust_target }}
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: backend
+          key: ${{ matrix.rust_target }}
+
+      - name: Install workspace Tauri CLI
+        run: npm ci
+
+      - name: Install frontend dependencies
+        run: npm --prefix frontend ci
+
+      - name: Run Rust backend tests
+        if: matrix.rust_target != 'x86_64-apple-darwin'
+        run: cargo test --manifest-path backend/Cargo.toml
+
+      - name: Run frontend UI & IPC tests
+        if: matrix.run_frontend_tests
+        run: npm --prefix frontend test
+
+      - name: Build frontend assets
+        run: npm --prefix frontend run build
+
+      - name: Build & Bundle via tauri-action
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          projectPath: backend
+          args: ${{ matrix.tauri_args }}
+          tagName: v__VERSION__
+          releaseName: "EmbedBay v__VERSION__"
+          releaseBody: ${{ needs.prepare-release-notes.outputs.body }}
+          releaseDraft: true
+          prerelease: false
+          includeUpdaterJson: true

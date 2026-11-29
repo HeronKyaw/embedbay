@@ -5,6 +5,8 @@ use serde::Serialize;
 
 #[cfg(target_os = "windows")]
 mod windows;
+#[cfg(unix)]
+mod unix;
 #[cfg(target_os = "macos")]
 mod macos;
 #[cfg(target_os = "linux")]

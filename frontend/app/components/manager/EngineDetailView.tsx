@@ -76,6 +76,12 @@ export function EngineDetailView({
   const activeInstall = activeInstalls[progressKey];
   const isInstalling = Boolean(activeInstall);
   const isPaused = activeInstall?.stage === "paused";
+  const isSupported =
+    engine.supported_on_current_platform ?? engine.versions.length > 0;
+  const supportedPlatformsLabel =
+    engine.supported_platforms && engine.supported_platforms.length > 0
+      ? engine.supported_platforms.join(", ")
+      : null;
   const isBuiltInZeroDownload =
     engine.embedded && (currentVersion?.size_bytes ?? 0) === 0;
   const isSelectedVersionUpdate = Boolean(
@@ -211,6 +217,10 @@ export function EngineDetailView({
                   Create Instance
                 </Button>
               </>
+            ) : !isSupported ? (
+              <Button type="button" variant="outline" disabled>
+                Not Supported on This Device
+              </Button>
             ) : (
               <Button
                 type="button"
@@ -251,6 +261,24 @@ export function EngineDetailView({
             <span>gRPC port: :{engine.default_grpc_port}</span>
           )}
         </div>
+
+        {!isSupported && (
+          <div className="mt-4 flex items-start gap-2.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-elevated)] p-3 text-xs text-[var(--text-secondary)]">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--status-starting)]" />
+            <span>
+              Local installation for{" "}
+              <strong className="text-[var(--text-primary)]">
+                {engine.display_name}
+              </strong>{" "}
+              is not available on this device.
+              {supportedPlatformsLabel
+                ? ` Supported local platforms: ${supportedPlatformsLabel}.`
+                : ""}{" "}
+              You can still connect to a remote {engine.display_name} server
+              from Vector Explorer.
+            </span>
+          </div>
+        )}
 
         {engine.install_notice && (
           <div className="mt-4 flex items-start gap-2.5 rounded-lg border border-[var(--status-starting)]/40 bg-[var(--status-starting)]/10 p-3 text-xs text-[var(--text-secondary)]">
@@ -350,44 +378,54 @@ export function EngineDetailView({
           Available Releases
         </h2>
         <div className="divide-y divide-[var(--border-subtle)] rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)]">
-          {engine.versions.map((ver) => {
-            const isSelected = ver.version === currentVersion?.version;
-            return (
-              <div
-                key={ver.version}
-                onClick={() => setSelectedVersion(ver.version)}
-                className={`flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs transition-colors cursor-pointer ${
-                  isSelected
-                    ? "bg-[var(--accent-primary)]/10"
-                    : "hover:bg-[var(--bg-elevated)]/60"
-                }`}
-              >
-                <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2.5">
-                  <span className="font-mono font-semibold text-[var(--text-primary)]">
-                    v{ver.version}
-                  </span>
-                  {ver.recommended && (
-                    <Badge variant="accent">Recommended</Badge>
-                  )}
-                  {ver.installed && <Badge variant="running">Installed</Badge>}
-                  <span className="font-mono text-[11px] text-[var(--text-muted)]">
-                    {ver.size_bytes === 0
-                      ? "Built-in"
-                      : formatBytes(ver.size_bytes)}
-                  </span>
-                  <span className="font-mono text-[11px] uppercase text-[var(--text-muted)]">
-                    {ver.archive_type}
-                  </span>
-                </div>
-                {ver.sha256 && ver.sha256 !== "embedded" && (
-                  <div className="flex items-center gap-1 font-mono text-[10px] text-[var(--text-muted)]">
-                    <ShieldCheck className="h-3 w-3 text-[var(--accent-primary)]" />
-                    <span>{ver.sha256.slice(0, 16)}…</span>
+          {engine.versions.length === 0 ? (
+            <div className="px-4 py-4 text-xs text-[var(--text-muted)]">
+              No local runtime binaries are published for this device
+              {supportedPlatformsLabel
+                ? ` (available on ${supportedPlatformsLabel})`
+                : ""}
+              .
+            </div>
+          ) : (
+            engine.versions.map((ver) => {
+              const isSelected = ver.version === currentVersion?.version;
+              return (
+                <div
+                  key={ver.version}
+                  onClick={() => setSelectedVersion(ver.version)}
+                  className={`flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs transition-colors cursor-pointer ${
+                    isSelected
+                      ? "bg-[var(--accent-primary)]/10"
+                      : "hover:bg-[var(--bg-elevated)]/60"
+                  }`}
+                >
+                  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2.5">
+                    <span className="font-mono font-semibold text-[var(--text-primary)]">
+                      v{ver.version}
+                    </span>
+                    {ver.recommended && (
+                      <Badge variant="accent">Recommended</Badge>
+                    )}
+                    {ver.installed && <Badge variant="running">Installed</Badge>}
+                    <span className="font-mono text-[11px] text-[var(--text-muted)]">
+                      {ver.size_bytes === 0
+                        ? "Built-in"
+                        : formatBytes(ver.size_bytes)}
+                    </span>
+                    <span className="font-mono text-[11px] uppercase text-[var(--text-muted)]">
+                      {ver.archive_type}
+                    </span>
                   </div>
-                )}
-              </div>
-            );
-          })}
+                  {ver.sha256 && ver.sha256 !== "embedded" && (
+                    <div className="flex items-center gap-1 font-mono text-[10px] text-[var(--text-muted)]">
+                      <ShieldCheck className="h-3 w-3 text-[var(--accent-primary)]" />
+                      <span>{ver.sha256.slice(0, 16)}…</span>
+                    </div>
+                  )}
+                </div>
+              );
+            })
+          )}
         </div>
       </section>
 

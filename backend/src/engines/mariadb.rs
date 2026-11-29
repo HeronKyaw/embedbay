@@ -57,11 +57,26 @@ impl EngineProvider for MariaDbProvider {
         fs::create_dir_all(&data_dir)?;
         fs::create_dir_all(&logs_dir)?;
 
+        let basedir = binary_path
+            .parent()
+            .and_then(|p| p.parent())
+            .unwrap_or(instance_root);
+
         // Initialize MariaDB system tables once when mysql/ is missing
         if !data_dir.join("mysql").is_dir() {
-            let install_db = sibling_tool(binary_path, "mariadb-install-db");
+            let bin_install_db = sibling_tool(binary_path, "mariadb-install-db");
+            let scripts_install_db = basedir.join("scripts").join("mariadb-install-db");
+            let install_db = if bin_install_db.is_file() {
+                bin_install_db
+            } else if scripts_install_db.is_file() {
+                scripts_install_db
+            } else {
+                bin_install_db
+            };
             let mut cmd = std::process::Command::new(&install_db);
             cmd.arg(format!("--datadir={}", data_dir.to_string_lossy()));
+            #[cfg(unix)]
+            cmd.arg(format!("--basedir={}", basedir.to_string_lossy()));
             platform::configure_std_command(&mut cmd);
             let output = cmd.output().map_err(|e| {
                 EngineError::Config(format!(
@@ -78,11 +93,6 @@ impl EngineProvider for MariaDbProvider {
                 )));
             }
         }
-
-        let basedir = binary_path
-            .parent()
-            .and_then(|p| p.parent())
-            .unwrap_or(instance_root);
         let overrides: serde_json::Value =
             serde_json::from_str(&instance.config_json).unwrap_or(serde_json::Value::Null);
         let buffer_pool = overrides
@@ -94,6 +104,11 @@ impl EngineProvider for MariaDbProvider {
             .and_then(|v| v.as_u64())
             .unwrap_or(32);
 
+        #[cfg(unix)]
+        let socket_line = format!("socket={}\n", ini_path(&instance_root.join("mariadb.sock")));
+        #[cfg(not(unix))]
+        let socket_line = String::new();
+
         let my_ini = format!(
             concat!(
                 "# Managed by EmbedBay\n",
@@ -102,6 +117,7 @@ impl EngineProvider for MariaDbProvider {
                 "datadir={datadir}\n",
                 "bind-address={host}\n",
                 "port={port}\n",
+                "{socket_line}",
                 "innodb_buffer_pool_size={buffer_pool}\n",
                 "max_connections={max_connections}\n",
                 "character-set-server=utf8mb4\n",
@@ -111,19 +127,22 @@ impl EngineProvider for MariaDbProvider {
             datadir = ini_path(&data_dir),
             host = instance.host,
             port = instance.port,
+            socket_line = socket_line,
             buffer_pool = buffer_pool,
             max_connections = max_connections,
         );
         let ini_file = config_dir.join("my.ini");
         fs::write(&ini_file, my_ini)?;
 
+        let mut args = vec![format!("--defaults-file={}", ini_file.to_string_lossy())];
+        if cfg!(target_os = "windows") {
+            args.push("--console".to_string());
+        }
+
         let check_host = connect_host(&instance.host).to_string();
         Ok(LaunchSpec {
             program: binary_path.to_path_buf(),
-            args: vec![
-                format!("--defaults-file={}", ini_file.to_string_lossy()),
-                "--console".to_string(),
-            ],
+            args,
             cwd: instance_root.to_path_buf(),
             env: Vec::new(),
             health: HealthCheckKind::TcpConnect {
@@ -232,7 +251,10 @@ mod tests {
             .expect("prepare mariadb");
 
         assert!(spec.args[0].starts_with("--defaults-file="));
+        #[cfg(target_os = "windows")]
         assert_eq!(spec.args[1], "--console");
+        #[cfg(not(target_os = "windows"))]
+        assert_eq!(spec.args.len(), 1);
         let ini = fs::read_to_string(dir.path().join("config").join("my.ini")).expect("my.ini");
         assert!(ini.contains("port=3306"));
         assert!(ini.contains("innodb_buffer_pool_size=128M"));

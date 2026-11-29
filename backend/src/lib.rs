@@ -313,6 +313,17 @@ pub fn run() {
         .expect("error while building EmbedBay Tauri application");
 
     app.run(|app_handle, event| {
+        #[cfg(target_os = "macos")]
+        if let RunEvent::Reopen {
+            has_visible_windows,
+            ..
+        } = &event
+        {
+            if !has_visible_windows {
+                let _ = supervisor::tray::open_or_focus_main_window(app_handle);
+            }
+        }
+
         if let RunEvent::ExitRequested { api, .. } = event {
             if let Some(state) = app_handle.try_state::<AppState>() {
                 let is_quitting = state.is_quitting.load(Ordering::SeqCst);

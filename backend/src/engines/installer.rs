@@ -723,6 +723,61 @@ pub fn extract_zip(archive_path: &Path, dest_dir: &Path) -> Result<(), InstallEr
             }
             let mut out_file = File::create(&out_path)?;
             io::copy(&mut entry, &mut out_file)?;
+            #[cfg(unix)]
+            if let Some(mode) = entry.unix_mode() {
+                use std::os::unix::fs::PermissionsExt;
+                let perm_bits = mode & 0o777;
+                if perm_bits != 0 {
+                    let _ = fs::set_permissions(&out_path, fs::Permissions::from_mode(perm_bits));
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Validates that a relative symlink at `link_rel` pointing to `link_target`
+/// resolves strictly within the archive root (prevents Zip-Slip symlink escapes).
+fn validate_archive_symlink(link_rel: &Path, link_target: &Path) -> Result<(), InstallError> {
+    if link_target.is_absolute() {
+        return Err(InstallError::UnsafePath(format!(
+            "absolute symlink target rejected: {} -> {}",
+            link_rel.display(),
+            link_target.display()
+        )));
+    }
+    let mut depth: Vec<std::ffi::OsString> = link_rel
+        .parent()
+        .map(|p| {
+            p.components()
+                .filter_map(|c| match c {
+                    Component::Normal(s) => Some(s.to_os_string()),
+                    _ => None,
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+
+    for component in link_target.components() {
+        match component {
+            Component::Normal(part) => depth.push(part.to_os_string()),
+            Component::CurDir => {}
+            Component::ParentDir => {
+                if depth.pop().is_none() {
+                    return Err(InstallError::UnsafePath(format!(
+                        "escaping symlink target rejected: {} -> {}",
+                        link_rel.display(),
+                        link_target.display()
+                    )));
+                }
+            }
+            Component::RootDir | Component::Prefix(_) => {
+                return Err(InstallError::UnsafePath(format!(
+                    "rooted symlink target rejected: {} -> {}",
+                    link_rel.display(),
+                    link_target.display()
+                )));
+            }
         }
     }
     Ok(())
@@ -740,13 +795,13 @@ pub fn extract_tar_gz(archive_path: &Path, dest_dir: &Path) -> Result<(), Instal
     for entry_res in entries {
         let mut entry = entry_res.map_err(|e| InstallError::Extract(e.to_string()))?;
         let entry_type = entry.header().entry_type();
-        if entry_type.is_symlink() || entry_type.is_hard_link() {
+        if entry_type.is_hard_link() {
             let p = entry
                 .path()
                 .map(|v| v.to_string_lossy().into_owned())
-                .unwrap_or_else(|_| "symlink".to_string());
+                .unwrap_or_else(|_| "hardlink".to_string());
             return Err(InstallError::UnsafePath(format!(
-                "link entry rejected in archive: {}",
+                "hard link entry rejected in archive: {}",
                 p
             )));
         }
@@ -760,7 +815,32 @@ pub fn extract_tar_gz(archive_path: &Path, dest_dir: &Path) -> Result<(), Instal
             Err(_) if raw_path == Path::new(".") => continue,
             Err(e) => return Err(e),
         };
-        let out_path = dest_dir.join(rel);
+        let out_path = dest_dir.join(&rel);
+
+        if entry_type.is_symlink() {
+            let target = entry
+                .link_name()
+                .map_err(|e| InstallError::Extract(e.to_string()))?
+                .ok_or_else(|| {
+                    InstallError::UnsafePath(format!(
+                        "symlink missing target: {}",
+                        rel.display()
+                    ))
+                })?
+                .into_owned();
+            validate_archive_symlink(&rel, &target)?;
+            if let Some(parent) = out_path.parent() {
+                fs::create_dir_all(parent)?;
+            }
+            #[cfg(unix)]
+            {
+                if out_path.exists() || out_path.symlink_metadata().is_ok() {
+                    let _ = fs::remove_file(&out_path);
+                }
+                std::os::unix::fs::symlink(&target, &out_path)?;
+            }
+            continue;
+        }
 
         if entry_type.is_dir() {
             fs::create_dir_all(&out_path)?;
@@ -770,6 +850,14 @@ pub fn extract_tar_gz(archive_path: &Path, dest_dir: &Path) -> Result<(), Instal
             }
             let mut out_file = File::create(&out_path)?;
             io::copy(&mut entry, &mut out_file)?;
+            #[cfg(unix)]
+            if let Ok(mode) = entry.header().mode() {
+                use std::os::unix::fs::PermissionsExt;
+                let perm_bits = mode & 0o777;
+                if perm_bits != 0 {
+                    let _ = fs::set_permissions(&out_path, fs::Permissions::from_mode(perm_bits));
+                }
+            }
         }
     }
     Ok(())
@@ -1025,6 +1113,14 @@ mod tests {
             fs::read(dest.join("bin").join("chroma")).expect("read extracted"),
             b"hello chroma"
         );
+    }
+
+    #[test]
+    fn validate_archive_symlink_allows_internal_and_rejects_escapes() {
+        assert!(validate_archive_symlink(Path::new("lib/libpq.so.5"), Path::new("libpq.so.5.17")).is_ok());
+        assert!(validate_archive_symlink(Path::new("a/b/link"), Path::new("../c/target")).is_ok());
+        assert!(validate_archive_symlink(Path::new("a/link"), Path::new("../../etc/passwd")).is_err());
+        assert!(validate_archive_symlink(Path::new("link"), Path::new("/etc/passwd")).is_err());
     }
 
     #[test]
