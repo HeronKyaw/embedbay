@@ -3,6 +3,21 @@
 All notable changes to EmbedBay are documented in this file.
 Release notes for each tagged build are automatically extracted from the matching version section below and included in both the GitHub Release and the in-app updater feed (`latest.json`).
 
+## v0.1.4
+
+### What's New
+- **Collection-Scoped Mode Switcher & Interactive Breadcrumbs:** Replaced the floating collection tab bar with an integrated `Records | Search | 2D/3D` mode switcher and interactive breadcrumb segments (`Connections / <Connection> ▾ / <Collection> ▾`) for fast connection and collection switching.
+- **Whole-Page Explorer & Search Scrolling:** Updated Vector Explorer, Search Playground, and `RecordTable` to scroll naturally as a single page so search controls, score telemetry, and results are no longer trapped inside a cramped table viewport.
+- **Resizable & Toggleable Sidebar (`Ctrl+B`):** Added drag-to-resize (`160px–300px`, double-click to reset, persisted across sessions), a `Ctrl+B` (`⌘B`) keyboard shortcut, a titlebar toggle button, and a Command Palette entry.
+- **Top-Bar Downloads & Background Activity Center:** Moved engine/app downloads and background workspace jobs (document chunking/ingestion, imports/exports, engine uninstalls, backups, restores, and migrations) into two dedicated, fixed-width top-bar icon buttons with pinned center search alignment.
+- **Record Deletion Confirmation:** Added explicit destructive confirmation dialogs before deleting single records, bulk-selected records, or records inside the Record Inspector.
+
+### Bug Fixes
+- **Background Document Ingestion & Auto-Refresh:** Minimizing or clicking outside the Import/Export dialog while chunking/embedding now preserves live progress in the top bar without duplicating the background toast, and automatically refreshes collection records and counts upon completion.
+- **Global Engine Uninstall Tracking:** Tracked engine uninstalls in global store state so closing the uninstall dialog no longer leaves **Uninstall** or **Create Instance** clickable or causes Windows `Access is denied` errors on retry.
+- **In-Collection Delete Cleanup:** Deleting a collection while viewing it now closes all tabs (`Records`, `Search`, `2D/3D`) for that collection and returns immediately to the Collections overview.
+- **Engine Store Card Alignment:** Fixed adjacent Engine Store cards stretching vertically when a neighboring card expands to show download progress.
+
 ## v0.1.3
 
 ### What's New
