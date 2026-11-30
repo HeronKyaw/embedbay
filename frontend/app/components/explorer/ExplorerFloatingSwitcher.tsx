@@ -30,6 +30,7 @@ function supportsCssAnchorPositioning(): boolean {
 
 export function ExplorerFloatingSwitcher({
   open,
+  initialTab,
   onClose,
   anchorRef,
   connectionKey,
@@ -44,6 +45,7 @@ export function ExplorerFloatingSwitcher({
   onStartCurrent,
 }: {
   open: boolean;
+  initialTab?: "collections" | "connections";
   onClose: () => void;
   anchorRef: React.RefObject<HTMLButtonElement | null>;
   connectionKey: string | null;
@@ -79,7 +81,7 @@ export function ExplorerFloatingSwitcher({
   );
 
   const [tab, setTab] = React.useState<"collections" | "connections">(
-    connectionKey ? "collections" : "connections",
+    initialTab ?? (connectionKey ? "collections" : "connections"),
   );
   const [query, setQuery] = React.useState("");
   const [fallbackPos, setFallbackPos] = React.useState<{
@@ -95,9 +97,9 @@ export function ExplorerFloatingSwitcher({
 
   React.useEffect(() => {
     if (!open) return;
-    setTab(connectionKey ? "collections" : "connections");
+    setTab(initialTab ?? (connectionKey ? "collections" : "connections"));
     setQuery("");
-  }, [open, connectionKey]);
+  }, [open, initialTab, connectionKey]);
 
   React.useEffect(() => {
     if (!open) return;

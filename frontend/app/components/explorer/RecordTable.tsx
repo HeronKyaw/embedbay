@@ -7,6 +7,7 @@ import {
 } from "@tanstack/react-table/legacy";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import {
+  AlertTriangle,
   ChevronLeft,
   ChevronRight,
   Copy,
@@ -15,6 +16,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Dialog } from "@/components/ui/dialog";
 import { toast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 import type { VectorRecord } from "@/types/explorer";
@@ -25,6 +27,7 @@ export function RecordTable({
   selectedId,
   showScore = false,
   readOnly = false,
+  scrollMode = "internal",
   totalCount,
   pageInfo,
   canPrev,
@@ -40,6 +43,7 @@ export function RecordTable({
   selectedId: string | null;
   showScore?: boolean;
   readOnly?: boolean;
+  scrollMode?: "internal" | "page";
   totalCount?: number | null;
   pageInfo?: string;
   canPrev?: boolean;
@@ -53,6 +57,9 @@ export function RecordTable({
   const [checkedIds, setCheckedIds] = React.useState<Record<string, boolean>>(
     {},
   );
+  const [pendingDeleteIds, setPendingDeleteIds] = React.useState<
+    string[] | null
+  >(null);
   const parentRef = React.useRef<HTMLDivElement | null>(null);
 
   React.useEffect(() => {
@@ -236,7 +243,7 @@ export function RecordTable({
               disabled={readOnly}
               onClick={(e) => {
                 e.stopPropagation();
-                if (!readOnly) onDeleteRecords([row.original.id]);
+                if (!readOnly) setPendingDeleteIds([row.original.id]);
               }}
               title={readOnly ? "Disabled in Read-Only mode" : "Delete Record"}
               className="rounded p-1 text-[var(--text-muted)] hover:bg-[var(--status-error)]/15 hover:text-[var(--status-error)] disabled:pointer-events-none disabled:opacity-35 cursor-pointer"
@@ -275,8 +282,15 @@ export function RecordTable({
     overscan: 10,
   });
 
+  const isPageScroll = scrollMode === "page";
+
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+    <div
+      className={cn(
+        "flex flex-col",
+        isPageScroll ? "w-full" : "min-h-0 flex-1 overflow-hidden",
+      )}
+    >
       {/* Bulk Selection / Pagination Bar */}
       <div className="flex items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-4 py-1.5 text-[11px]">
         <div className="flex items-center gap-2 text-[var(--text-secondary)]">
@@ -302,7 +316,7 @@ export function RecordTable({
               variant="destructive"
               size="sm"
               className="h-6 px-2 text-[10px]"
-              onClick={() => onDeleteRecords(selectedKeys)}
+              onClick={() => setPendingDeleteIds(selectedKeys)}
             >
               <Trash2 className="h-3 w-3" />
               Delete Selected ({selectedKeys.length})
@@ -343,10 +357,15 @@ export function RecordTable({
         )}
       </div>
 
-      {/* Virtualized Table */}
-      <div ref={parentRef} className="min-h-0 flex-1 overflow-auto">
+      {/* Table */}
+      <div
+        ref={parentRef}
+        className={cn(
+          isPageScroll ? "w-full overflow-x-auto" : "min-h-0 flex-1 overflow-auto",
+        )}
+      >
         {/* Sticky Header */}
-        <div className="sticky top-0 z-10 flex border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[10px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+        <div className="sticky top-0 z-10 flex min-w-full border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[10px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
           {table.getHeaderGroups().map((hg) =>
             hg.headers.map((header) => (
               <div
@@ -371,6 +390,43 @@ export function RecordTable({
         {records.length === 0 ? (
           <div className="py-14 text-center text-xs text-[var(--text-muted)]">
             {loading ? "Loading records..." : "No records match this query."}
+          </div>
+        ) : isPageScroll ? (
+          <div className="w-full">
+            {rows.map((row) => {
+              const isSelected = selectedId === row.original.id;
+              return (
+                <div
+                  key={row.id}
+                  onClick={() => onSelectRecord(row.original)}
+                  className={cn(
+                    "flex min-h-[56px] items-center border-b border-[var(--border-subtle)] transition-colors cursor-pointer",
+                    isSelected
+                      ? "bg-[var(--accent-primary)]/10"
+                      : "hover:bg-[var(--bg-elevated)]/60",
+                  )}
+                >
+                  {row.getVisibleCells().map((cell) => (
+                    <div
+                      key={cell.id}
+                      style={{
+                        width: cell.column.getSize(),
+                        flex:
+                          cell.column.id === "payload"
+                            ? "1 1 240px"
+                            : "0 0 auto",
+                      }}
+                      className="min-w-0 px-3 py-1.5"
+                    >
+                      {flexRender(
+                        cell.column.columnDef.cell,
+                        cell.getContext(),
+                      )}
+                    </div>
+                  ))}
+                </div>
+              );
+            })}
           </div>
         ) : (
           <div
@@ -426,6 +482,54 @@ export function RecordTable({
           </div>
         )}
       </div>
+
+      <Dialog
+        open={Boolean(pendingDeleteIds && pendingDeleteIds.length > 0)}
+        onOpenChange={(next) => {
+          if (!next) setPendingDeleteIds(null);
+        }}
+        icon={
+          <AlertTriangle className="h-4 w-4 shrink-0 text-[var(--status-error)]" />
+        }
+        title={
+          pendingDeleteIds && pendingDeleteIds.length > 1
+            ? `Delete ${pendingDeleteIds.length} Records`
+            : "Delete Record"
+        }
+        description={
+          pendingDeleteIds && pendingDeleteIds.length > 1
+            ? `Permanently delete ${pendingDeleteIds.length} selected records? This action cannot be undone and all selected vectors and metadata will be lost.`
+            : `Permanently delete record "${pendingDeleteIds?.[0] ?? ""}"? This action cannot be undone and the vector and metadata will be lost.`
+        }
+        maxWidthClass="w-[420px]"
+      >
+        <div className="flex justify-end gap-2 pt-2">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => setPendingDeleteIds(null)}
+          >
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            variant="destructive"
+            size="sm"
+            onClick={() => {
+              if (!pendingDeleteIds || pendingDeleteIds.length === 0) return;
+              const idsToDelete = pendingDeleteIds;
+              setPendingDeleteIds(null);
+              onDeleteRecords(idsToDelete);
+            }}
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            {pendingDeleteIds && pendingDeleteIds.length > 1
+              ? `Delete ${pendingDeleteIds.length} Records`
+              : "Delete Record"}
+          </Button>
+        </div>
+      </Dialog>
     </div>
   );
 }

@@ -1,7 +1,12 @@
 import * as React from "react";
 import { Boxes, Database, PackagePlus, Repeat2, Settings } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useAppStore } from "@/stores/useAppStore";
+import {
+  DEFAULT_SIDEBAR_WIDTH,
+  MAX_SIDEBAR_WIDTH,
+  MIN_SIDEBAR_WIDTH,
+  useAppStore,
+} from "@/stores/useAppStore";
 import { useRuntimeStore } from "@/stores/useRuntimeStore";
 import { useTabsStore } from "@/stores/useTabsStore";
 import { useUpdaterStore } from "@/stores/useUpdaterStore";
@@ -21,6 +26,9 @@ const MENU_ITEMS: readonly MenuItem[] = [
 ];
 
 export function ActivityRail() {
+  const sidebarOpen = useAppStore((s) => s.sidebarOpen);
+  const sidebarWidth = useAppStore((s) => s.sidebarWidth);
+  const setSidebarWidth = useAppStore((s) => s.setSidebarWidth);
   const activeSection = useAppStore((s) => s.activeSection);
   const setActiveSection = useAppStore((s) => s.setActiveSection);
   const setSelectedStoreEngine = useAppStore((s) => s.setSelectedStoreEngine);
@@ -39,6 +47,39 @@ export function ActivityRail() {
       Boolean(s.availableUpdate) &&
       (s.phase === "available" || s.phase === "ready"),
   );
+
+  const [resizing, setResizing] = React.useState(false);
+
+  const handleResizePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const startX = e.clientX;
+    const startWidth = sidebarWidth;
+    setResizing(true);
+    const prevUserSelect = document.body.style.userSelect;
+    const prevCursor = document.body.style.cursor;
+    document.body.style.userSelect = "none";
+    document.body.style.cursor = "col-resize";
+
+    const handleMove = (ev: PointerEvent) => {
+      setSidebarWidth(startWidth + (ev.clientX - startX));
+    };
+
+    const handleUp = () => {
+      setResizing(false);
+      document.body.style.userSelect = prevUserSelect;
+      document.body.style.cursor = prevCursor;
+      window.removeEventListener("pointermove", handleMove);
+      window.removeEventListener("pointerup", handleUp);
+      window.removeEventListener("pointercancel", handleUp);
+    };
+
+    window.addEventListener("pointermove", handleMove);
+    window.addEventListener("pointerup", handleUp);
+    window.addEventListener("pointercancel", handleUp);
+  };
+
+  if (!sidebarOpen) return null;
 
   const totalConnections = instancesCount + remoteCount;
   const isMac = appStatus?.platform.os === "macos";
@@ -60,7 +101,8 @@ export function ActivityRail() {
   return (
     <aside
       aria-label="Primary Navigation"
-      className="flex h-full w-48 shrink-0 flex-col justify-between border-r border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-3 select-none"
+      style={{ width: `${sidebarWidth}px` }}
+      className="relative flex h-full shrink-0 flex-col justify-between border-r border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-3 select-none"
     >
       <div className="space-y-1">
         <div className="px-2 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
@@ -153,6 +195,41 @@ export function ActivityRail() {
           </span>
         </button>
       </div>
+
+      {/* Drag-to-Resize Handle */}
+      <div
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Resize sidebar"
+        aria-valuemin={MIN_SIDEBAR_WIDTH}
+        aria-valuemax={MAX_SIDEBAR_WIDTH}
+        aria-valuenow={sidebarWidth}
+        tabIndex={0}
+        title="Drag to resize sidebar (double-click to reset)"
+        onPointerDown={handleResizePointerDown}
+        onDoubleClick={() => setSidebarWidth(DEFAULT_SIDEBAR_WIDTH)}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowLeft") {
+            e.preventDefault();
+            setSidebarWidth(sidebarWidth - 8);
+          } else if (e.key === "ArrowRight") {
+            e.preventDefault();
+            setSidebarWidth(sidebarWidth + 8);
+          } else if (e.key === "Home") {
+            e.preventDefault();
+            setSidebarWidth(MIN_SIDEBAR_WIDTH);
+          } else if (e.key === "End") {
+            e.preventDefault();
+            setSidebarWidth(MAX_SIDEBAR_WIDTH);
+          }
+        }}
+        className={cn(
+          "absolute top-0 right-0 bottom-0 z-20 w-1.5 translate-x-1/2 cursor-col-resize transition-colors focus:outline-none",
+          resizing
+            ? "bg-[var(--accent-primary)]/60"
+            : "bg-transparent hover:bg-[var(--accent-primary)]/40 focus-visible:bg-[var(--accent-primary)]/60",
+        )}
+      />
     </aside>
   );
 }

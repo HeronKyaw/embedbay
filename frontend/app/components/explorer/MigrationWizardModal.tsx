@@ -26,6 +26,7 @@ import { formatUserError } from "@/lib/errors";
 import { cn } from "@/lib/utils";
 import { useRuntimeStore } from "@/stores/useRuntimeStore";
 import { useTabsStore } from "@/stores/useTabsStore";
+import { useTransferStore } from "@/stores/useTransferStore";
 import type {
   CollectionSchema,
   CollectionSummary,
@@ -188,6 +189,12 @@ export function MigrationWizardModal({
     setResult(null);
     setErrorMsg(null);
 
+    const taskId = useTransferStore.getState().startBackgroundTask({
+      kind: "migration",
+      title: `Migrating ${sourceCollection} → ${destCollection.trim()}`,
+      detail: `Destination: ${selectedDest.label}`,
+    });
+
     try {
       const dimsParsed = destDimensions.trim()
         ? Number(destDimensions.trim())
@@ -220,6 +227,7 @@ export function MigrationWizardModal({
       setErrorMsg(msg);
       toast.error("Migration failed", msg);
     } finally {
+      useTransferStore.getState().finishBackgroundTask(taskId);
       setRunning(false);
     }
   };

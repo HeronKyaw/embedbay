@@ -1,7 +1,9 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 import App from "@/App";
+import { useAppStore } from "@/stores/useAppStore";
+import { useTransferStore } from "@/stores/useTransferStore";
 import {
   createDefaultMockState,
   type MockBackendState,
@@ -37,8 +39,8 @@ describe("Vector Explorer, Read-Only Guard, Search Playground & Visualizer", () 
       expect(screen.getByText("rec-2")).toBeInTheDocument();
     });
 
-    // Open Search Playground tab
-    await user.click(screen.getByRole("button", { name: /Search Playground/i }));
+    // Switch to Search mode via collection mode switcher
+    await user.click(screen.getByRole("tab", { name: /^Search$/i }));
 
     // Edge case 1: empty query shows validation toast and does not call search_vectors
     await user.click(
@@ -69,12 +71,8 @@ describe("Vector Explorer, Read-Only Guard, Search Playground & Visualizer", () 
     await user.click(screen.getByRole("button", { name: /Run Search/i }));
     expect(await screen.findByText(/Search failed/i)).toBeInTheDocument();
 
-    // Switch back to collection tab and open Visualizer (PCA/UMAP + 2D/3D)
-    const docMatches = screen.getAllByText(/docs_chunks/);
-    await user.click(docMatches[0]);
-    await user.click(
-      await screen.findByRole("button", { name: /Visualize 2D\/3D/i }),
-    );
+    // Switch to 2D/3D Visualizer mode via collection mode switcher (PCA/UMAP + 2D/3D)
+    await user.click(screen.getByRole("tab", { name: /^2D\/3D$/i }));
     await waitFor(() => {
       expect(
         state.calls.some((c) => c.cmd === "compute_embedding_projection"),
@@ -93,6 +91,13 @@ describe("Vector Explorer, Read-Only Guard, Search Playground & Visualizer", () 
             c.args.dims === 3,
         ),
       ).toBe(true);
+    });
+
+    // Switch back to Records mode and verify records remain visible
+    await user.click(screen.getByRole("tab", { name: /^Records$/i }));
+    await waitFor(() => {
+      expect(screen.getByText("rec-1")).toBeInTheDocument();
+      expect(screen.getByText("rec-2")).toBeInTheDocument();
     });
   });
 
@@ -184,5 +189,113 @@ describe("Vector Explorer, Read-Only Guard, Search Playground & Visualizer", () 
         state.calls.some((c) => c.cmd === "create_remote_connection"),
       ).toBe(true);
     });
+  });
+
+  it("supports Ctrl+B and titlebar sidebar toggle, plus keyboard & double-click width resize", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    // Sidebar is visible initially
+    const nav = await screen.findByRole("complementary", {
+      name: /Primary Navigation/i,
+    });
+    expect(nav).toHaveStyle({ width: "192px" });
+
+    // Resize via keyboard on separator handle
+    const handle = screen.getByRole("separator", { name: /Resize sidebar/i });
+    fireEvent.keyDown(handle, { key: "ArrowRight" });
+    expect(useAppStore.getState().sidebarWidth).toBe(200);
+    expect(nav).toHaveStyle({ width: "200px" });
+
+    // Double-click resets to 192px
+    fireEvent.doubleClick(handle);
+    expect(useAppStore.getState().sidebarWidth).toBe(192);
+
+    // Ctrl+B hides the sidebar completely
+    fireEvent.keyDown(window, { key: "b", ctrlKey: true });
+    expect(
+      screen.queryByRole("complementary", { name: /Primary Navigation/i }),
+    ).not.toBeInTheDocument();
+
+    // Titlebar toggle button brings it back
+    await user.click(screen.getByRole("button", { name: /Toggle Sidebar/i }));
+    expect(
+      await screen.findByRole("complementary", { name: /Primary Navigation/i }),
+    ).toBeInTheDocument();
+  });
+
+  it("auto-refreshes collection records after import and displays active transfer progress in StatusBar", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(await screen.findByText("Local Qdrant Dev"));
+    await user.click(await screen.findByText("docs_chunks"));
+    await waitFor(() => {
+      expect(screen.getByText("rec-1")).toBeInTheDocument();
+    });
+
+    const browseCountBefore = state.calls.filter(
+      (c) => c.cmd === "browse_records",
+    ).length;
+
+    // Open Import / Export and run an import
+    await user.click(screen.getByRole("button", { name: /Import \/ Export/i }));
+    const dialog = await screen.findByRole("dialog");
+    const pathInput = within(dialog).getByPlaceholderText(/records\.jsonl/i);
+    await user.type(pathInput, "C:\\data\\records.jsonl");
+    await user.click(
+      within(dialog).getByRole("button", { name: /Start Import/i }),
+    );
+
+    // Verify collection automatically re-fetches browse_records without navigating away
+    await waitFor(() => {
+      const browseCountAfter = state.calls.filter(
+        (c) => c.cmd === "browse_records",
+      ).length;
+      expect(browseCountAfter).toBeGreaterThan(browseCountBefore);
+    });
+
+    // Verify top-bar Background Activity button & popover display active transfer progress
+    useTransferStore.getState().startJob({
+      kind: "documents",
+      connectionKey: "local:inst-qdrant-1",
+      target: { kind: "local_instance", instance_id: "inst-qdrant-1" },
+      collection: "docs_chunks",
+      readOnly: false,
+    });
+    useTransferStore.getState().updateProgress({
+      kind: "documents",
+      processed: 5,
+      total: 10,
+      message: "Embedding chunk batch 1/2",
+    });
+
+    const activityBtn = await screen.findByRole("button", {
+      name: /Background Activity/i,
+    });
+    expect(activityBtn).toHaveTextContent("1");
+    await user.click(activityBtn);
+    const activityPopover = await screen.findByRole("dialog", {
+      name: /Background Activity/i,
+    });
+    expect(
+      within(activityPopover).getByText(/Ingesting docs_chunks/i),
+    ).toBeInTheDocument();
+    expect(
+      within(activityPopover).getByText(/Embedding chunk batch 1\/2/i),
+    ).toBeInTheDocument();
+
+    // Reopen dialog from Background Activity and minimize again -> toast must only appear once
+    await user.click(
+      within(activityPopover).getByRole("button", { name: /Open Dialog/i }),
+    );
+    const reopenedDialog = await screen.findByRole("dialog");
+    await user.click(
+      within(reopenedDialog).getByRole("button", { name: /Run in Background/i }),
+    );
+    await waitFor(() => {
+      expect(screen.getAllByText(/Running in background/i)).toHaveLength(1);
+    });
+    useTransferStore.getState().clearJob();
   });
 });

@@ -36,7 +36,9 @@ export function Dialog({
   return (
     <dialog
       ref={ref}
-      onClose={() => onOpenChange(false)}
+      onClose={() => {
+        if (open) onOpenChange(false);
+      }}
       onCancel={(e) => {
         e.preventDefault();
         onOpenChange(false);

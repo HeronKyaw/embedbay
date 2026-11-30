@@ -336,8 +336,18 @@ export function SearchPlayground({
   };
 
   return (
-    <div className="flex min-h-0 flex-1 overflow-hidden">
-      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+    <div
+      className={cn(
+        "flex w-full",
+        compareMode ? "min-h-0 flex-1 overflow-hidden" : "flex-col",
+      )}
+    >
+      <div
+        className={cn(
+          "flex min-w-0 flex-1 flex-col",
+          compareMode && "overflow-hidden",
+        )}
+      >
         {/* Top Mode Bar */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-2">
           <div className="flex items-center gap-2">
@@ -736,6 +746,7 @@ export function SearchPlayground({
               loading={running}
               showScore
               readOnly={readOnly}
+              scrollMode="page"
               selectedId={tab.selectedRecord?.id ?? null}
               onSelectRecord={(rec) =>
                 updateTab(tab.id, { selectedRecord: rec, drawerOpen: true })
