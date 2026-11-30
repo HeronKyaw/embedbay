@@ -156,7 +156,9 @@ export function CommandPalette() {
           >
             <Settings className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
             <span>Open Settings</span>
-            <CommandShortcut>Ctrl+,</CommandShortcut>
+            <CommandShortcut>
+              {appStatus?.platform.os === "macos" ? "⌘," : "Ctrl+,"}
+            </CommandShortcut>
           </CommandItem>
           <CommandItem
             value="nav-settings-embeddings"

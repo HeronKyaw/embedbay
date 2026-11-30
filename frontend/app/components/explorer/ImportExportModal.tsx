@@ -624,7 +624,12 @@ export function ImportExportModal({
                     type="text"
                     value={filePath}
                     onChange={(e) => setFilePath(e.target.value)}
-                    placeholder={`C:\\path\\to\\records.${format}`}
+                    placeholder={
+                      typeof navigator !== "undefined" &&
+                      !/Win/i.test(navigator.platform || navigator.userAgent)
+                        ? `/path/to/records.${format}`
+                        : `C:\\path\\to\\records.${format}`
+                    }
                     className="h-8 flex-1 rounded-md border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-2.5 font-mono text-[11px] text-[var(--text-primary)] focus:outline-none"
                   />
                   <Button

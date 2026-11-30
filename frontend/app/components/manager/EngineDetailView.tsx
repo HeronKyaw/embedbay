@@ -51,6 +51,9 @@ export function EngineDetailView({
   const instances = useRuntimeStore((s) => s.instances);
   const metrics = useRuntimeStore((s) => s.metrics);
   const setActiveSection = useAppStore((s) => s.setActiveSection);
+  const appStatus = useAppStore((s) => s.appStatus);
+  const backShortcutLabel =
+    appStatus?.platform.os === "macos" ? "⌘[" : "Alt+←";
 
   const recommended =
     engine.versions.find((v) => v.recommended) ?? engine.versions[0];
@@ -166,7 +169,7 @@ export function EngineDetailView({
           </div>
         </div>
         <span className="font-mono text-[11px] text-[var(--text-muted)]">
-          Tip: Press Mouse Back or Alt+← to return
+          Tip: Press Mouse Back or {backShortcutLabel} to return
         </span>
       </div>
 

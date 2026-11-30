@@ -872,6 +872,17 @@ export function ExplorerWorkspace({
         return;
       }
       if (
+        isMac &&
+        event.metaKey &&
+        !event.ctrlKey &&
+        !event.altKey &&
+        !event.shiftKey &&
+        event.key === "["
+      ) {
+        triggerDirectBack(event);
+        return;
+      }
+      if (
         !isMac &&
         event.altKey &&
         !event.ctrlKey &&

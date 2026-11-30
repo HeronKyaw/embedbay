@@ -675,6 +675,9 @@ export function EngineCatalog({
       window.history.pushState({ embedbayStoreDetail: true }, "");
     }
 
+    const isMac =
+      appStatus?.platform.os === "macos" ||
+      /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent);
     const goBack = () => setSelectedStoreEngine(null);
     const onMouseDown = (e: MouseEvent) => {
       if (e.button === 3) {
@@ -683,7 +686,11 @@ export function EngineCatalog({
       }
     };
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "BrowserBack" || (e.altKey && e.key === "ArrowLeft")) {
+      if (
+        e.key === "BrowserBack" ||
+        (isMac && e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && e.key === "[") ||
+        (!isMac && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.key === "ArrowLeft")
+      ) {
         e.preventDefault();
         goBack();
       }

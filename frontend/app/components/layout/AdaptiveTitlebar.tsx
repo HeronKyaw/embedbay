@@ -136,7 +136,12 @@ export function AdaptiveTitlebar({
       </div>
 
       {/* Right: Drag Spacer + Background Activity Icon + Native-style Window Controls */}
-      <div className="flex h-full min-w-0 items-center justify-end">
+      <div
+        className={cn(
+          "flex h-full min-w-0 items-center justify-end",
+          isMac && "pr-1.5",
+        )}
+      >
         <div data-tauri-drag-region className="h-full flex-1" />
         {!onboardingOpen && (
           <ActivityCenterButton onOpenActiveTransfer={onOpenActiveTransfer} />
