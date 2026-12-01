@@ -3,6 +3,18 @@
 All notable changes to EmbedBay are documented in this file.
 Release notes for each tagged build are automatically extracted from the matching version section below and included in both the GitHub Release and the in-app updater feed (`latest.json`).
 
+## v0.2.0-beta.1
+
+### What's New
+- **macOS & Linux Desktop Support (Beta):** Added native Apple Silicon (`aarch64`) & Intel (`x64`) macOS builds (`.dmg`, `.app`) and Linux `x64` builds (`AppImage`, `.deb`, `.rpm`) with POSIX process-group lifecycle management, macOS overlay titlebar + Dock reopen handling, OS-native credential storage (macOS Keychain & Linux Secret Service), and platform-aware keyboard shortcuts (`⌘` on macOS, `Ctrl` on Windows/Linux).
+- **Weaviate & Redis Stack Local Providers:** Added native local runtime providers for Weaviate and Redis Stack on macOS and Linux.
+- **Engine Store OS & Architecture Badges:** Added OS and architecture compatibility badges with tooltips across Engine Store cards and Engine Detail pages, while clearly marking platform-specific engines.
+
+### Bug Fixes
+- **Archive Extraction Hardening:** Preserved Unix executable permissions and safe internal symlinks in `.zip` and `.tar.gz` engine archives, added safe internal hard-link handling, and blocked escaping symlink/hard-link paths.
+- **Unix Engine Initialization:** Passed `--auth-root-authentication-method=normal` to `mariadb-install-db` on Unix for local TCP root access, and configured instance-local Unix sockets for MariaDB and PostgreSQL.
+- **Remote Connection Deletion Guard:** Added an explicit confirmation dialog before deleting remote vector database connections in Explorer.
+
 ## v0.1.4
 
 ### What's New

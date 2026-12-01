@@ -1,6 +1,6 @@
 [package]
 name = "embedbay"
-version = "0.1.4"
+version = "0.2.0-beta.1"
 description = "Local Vector DB Manager & Explorer"
 authors = ["EmbedBay"]
 license = "MIT"

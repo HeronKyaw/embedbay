@@ -159,5 +159,5 @@ EOF
           releaseName: "EmbedBay v__VERSION__"
           releaseBody: ${{ needs.prepare-release-notes.outputs.body }}
           releaseDraft: true
-          prerelease: false
+          prerelease: ${{ contains(github.ref_name, '-') }}
           includeUpdaterJson: true
