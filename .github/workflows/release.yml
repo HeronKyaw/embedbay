@@ -59,10 +59,14 @@ jobs:
             section = `### Changes\n${commits}`;
           }
 
+          const isPrerelease = version.includes("-");
+          const windowsDownload = isPrerelease
+            ? `- **Windows (\`x64\`):** \`EmbedBay_${version}_x64-setup.exe\` (NSIS, recommended per-user)`
+            : `- **Windows (\`x64\`):** \`EmbedBay_${version}_x64-setup.exe\` (NSIS, recommended per-user) or \`EmbedBay_${version}_x64_en-US.msi\` (WiX)`;
           const footer = [
             "---",
             "### Downloads",
-            `- **Windows (\`x64\`):** \`EmbedBay_${version}_x64-setup.exe\` (NSIS, recommended per-user) or \`EmbedBay_${version}_x64_en-US.msi\` (WiX)`,
+            windowsDownload,
             `- **macOS (Apple Silicon & Intel):** \`EmbedBay_${version}_aarch64.dmg\` (Apple Silicon) or \`EmbedBay_${version}_x64.dmg\` (Intel). Unsigned community build — after dragging to \`/Applications\`, run \`xattr -cr /Applications/EmbedBay.app\` once before first launch.`,
             `- **Linux (\`x64\`):** \`EmbedBay_${version}_amd64.AppImage\` (universal — Fedora, Ubuntu, Arch, openSUSE), \`EmbedBay-${version}-1.x86_64.rpm\` (Fedora/RHEL), or \`EmbedBay_${version}_amd64.deb\` (Ubuntu/Debian).`,
             "",
@@ -86,6 +90,7 @@ jobs:
             os: windows-latest
             rust_target: x86_64-pc-windows-msvc
             tauri_args: "--bundles nsis,msi"
+            prerelease_tauri_args: "--bundles nsis"
             run_frontend_tests: true
           - label: macOS Apple Silicon (aarch64)
             os: macos-latest
@@ -168,7 +173,7 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           projectPath: backend
-          args: ${{ matrix.tauri_args }}
+          args: ${{ contains(github.ref_name, '-') && matrix.prerelease_tauri_args || matrix.tauri_args }}
           tagName: v__VERSION__
           releaseName: "EmbedBay v__VERSION__"
           releaseBody: ${{ needs.prepare-release-notes.outputs.body }}
