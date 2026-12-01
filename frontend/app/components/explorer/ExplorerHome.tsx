@@ -24,6 +24,7 @@ import { GroupIcon, GroupModal } from "@/components/sidebar/GroupModal";
 import { TagManagerModal } from "@/components/sidebar/TagManagerModal";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Dialog } from "@/components/ui/dialog";
 import { EngineIcon } from "@/components/ui/engine-icon";
 import { InstanceStatusBadge } from "@/components/ui/status-badge";
 import { toast } from "@/components/ui/toast";
@@ -268,6 +269,7 @@ function LocalConnectionCard({
 function RemoteConnectionCard({
   conn,
   onExplore,
+  onRequestDelete,
   isConnecting = false,
 }: {
   conn: RemoteConnection;
@@ -276,21 +278,11 @@ function RemoteConnectionCard({
     target: ConnectionTarget,
     ready: boolean,
   ) => void | Promise<void>;
+  onRequestDelete: (conn: RemoteConnection) => void;
   isConnecting?: boolean;
 }) {
   const tags = useRuntimeStore((s) => s.tags);
-  const selectedConnectionKey = useRuntimeStore((s) => s.selectedConnectionKey);
-  const setSelectedConnectionKey = useRuntimeStore(
-    (s) => s.setSelectedConnectionKey,
-  );
   const openRemoteModal = useTabsStore((s) => s.openRemoteModal);
-  const refreshConnectionsAndProfiles = useTabsStore(
-    (s) => s.refreshConnectionsAndProfiles,
-  );
-  const clearConnectionCollections = useTabsStore(
-    (s) => s.clearConnectionCollections,
-  );
-  const closeTabsForConnection = useTabsStore((s) => s.closeTabsForConnection);
 
   const key = `remote:${conn.id}`;
   const target: ConnectionTarget = {
@@ -299,21 +291,9 @@ function RemoteConnectionCard({
   };
   const itemTags = tags.filter((t) => conn.tag_ids.includes(t.id));
 
-  const handleDelete = async (e: React.MouseEvent) => {
+  const handleDeleteClick = (e: React.MouseEvent) => {
     e.stopPropagation();
-    try {
-      await deleteRemoteConnection(conn.id);
-      if (selectedConnectionKey === key) setSelectedConnectionKey(null);
-      clearConnectionCollections(key);
-      closeTabsForConnection(key);
-      await refreshConnectionsAndProfiles();
-      toast.info(`Removed "${conn.name}"`);
-    } catch (err: unknown) {
-      toast.error(
-        "Failed to remove connection",
-        err instanceof Error ? err.message : String(err),
-      );
-    }
+    onRequestDelete(conn);
   };
 
   return (
@@ -438,7 +418,7 @@ function RemoteConnectionCard({
             variant="ghost"
             size="icon"
             title="Delete Remote Connection"
-            onClick={(e) => void handleDelete(e)}
+            onClick={handleDeleteClick}
           >
             <Trash2 className="h-3.5 w-3.5 text-[var(--status-error)]" />
           </Button>
@@ -471,16 +451,30 @@ export function ExplorerHome({
   const statusFilter = useRuntimeStore((s) => s.statusFilter);
   const setStatusFilter = useRuntimeStore((s) => s.setStatusFilter);
   const refreshGroupsAndTags = useRuntimeStore((s) => s.refreshGroupsAndTags);
+  const selectedConnectionKey = useRuntimeStore((s) => s.selectedConnectionKey);
+  const setSelectedConnectionKey = useRuntimeStore(
+    (s) => s.setSelectedConnectionKey,
+  );
   const setActiveSection = useAppStore((s) => s.setActiveSection);
 
   const remoteConnections = useTabsStore((s) => s.remoteConnections);
   const openRemoteModal = useTabsStore((s) => s.openRemoteModal);
+  const refreshConnectionsAndProfiles = useTabsStore(
+    (s) => s.refreshConnectionsAndProfiles,
+  );
+  const clearConnectionCollections = useTabsStore(
+    (s) => s.clearConnectionCollections,
+  );
+  const closeTabsForConnection = useTabsStore((s) => s.closeTabsForConnection);
 
   const [groupModalOpen, setGroupModalOpen] = React.useState(false);
   const [editingGroup, setEditingGroup] =
     React.useState<ConnectionGroup | null>(null);
   const [tagManagerOpen, setTagManagerOpen] = React.useState(false);
   const [ungroupedCollapsed, setUngroupedCollapsed] = React.useState(false);
+  const [pendingDeleteRemote, setPendingDeleteRemote] =
+    React.useState<RemoteConnection | null>(null);
+  const [deletingRemote, setDeletingRemote] = React.useState(false);
 
   const query = searchFilter.trim().toLowerCase();
   const filteredInstances =
@@ -582,6 +576,29 @@ export function ExplorerHome({
         "Group stop failed",
         err instanceof Error ? err.message : String(err),
       );
+    }
+  };
+
+  const handleConfirmDeleteRemote = async () => {
+    if (!pendingDeleteRemote || deletingRemote) return;
+    const conn = pendingDeleteRemote;
+    const key = `remote:${conn.id}`;
+    setDeletingRemote(true);
+    try {
+      await deleteRemoteConnection(conn.id);
+      if (selectedConnectionKey === key) setSelectedConnectionKey(null);
+      clearConnectionCollections(key);
+      closeTabsForConnection(key);
+      await refreshConnectionsAndProfiles();
+      setPendingDeleteRemote(null);
+      toast.info(`Removed "${conn.name}"`);
+    } catch (err: unknown) {
+      toast.error(
+        "Failed to remove connection",
+        err instanceof Error ? err.message : String(err),
+      );
+    } finally {
+      setDeletingRemote(false);
     }
   };
 
@@ -834,6 +851,7 @@ export function ExplorerHome({
                             key={conn.id}
                             conn={conn}
                             onExplore={onOpenConnection}
+                            onRequestDelete={setPendingDeleteRemote}
                             isConnecting={connectingKey === `remote:${conn.id}`}
                           />
                         ))}
@@ -883,6 +901,7 @@ export function ExplorerHome({
                         key={conn.id}
                         conn={conn}
                         onExplore={onOpenConnection}
+                        onRequestDelete={setPendingDeleteRemote}
                         isConnecting={connectingKey === `remote:${conn.id}`}
                       />
                     ))}
@@ -951,6 +970,41 @@ export function ExplorerHome({
         editingGroup={editingGroup}
       />
       <TagManagerModal open={tagManagerOpen} onOpenChange={setTagManagerOpen} />
+
+      <Dialog
+        open={pendingDeleteRemote !== null}
+        onOpenChange={(next) => {
+          if (!next && !deletingRemote) setPendingDeleteRemote(null);
+        }}
+        title="Delete Remote Connection"
+        description={
+          pendingDeleteRemote
+            ? `Remove "${pendingDeleteRemote.name}" (${pendingDeleteRemote.endpoint_url}) from EmbedBay? Your remote database and its data will not be affected.`
+            : undefined
+        }
+        maxWidthClass="w-[420px]"
+      >
+        <div className="flex justify-end gap-2 pt-2">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={deletingRemote}
+            onClick={() => setPendingDeleteRemote(null)}
+          >
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            variant="destructive"
+            size="sm"
+            disabled={deletingRemote}
+            onClick={() => void handleConfirmDeleteRemote()}
+          >
+            {deletingRemote ? "Deleting..." : "Delete Connection"}
+          </Button>
+        </div>
+      </Dialog>
     </div>
   );
 }

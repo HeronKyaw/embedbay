@@ -191,6 +191,49 @@ describe("Vector Explorer, Read-Only Guard, Search Playground & Visualizer", () 
     });
   });
 
+  it("asks for confirmation before deleting a remote vector database connection", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    expect(await screen.findByText("Prod Pinecone RO")).toBeInTheDocument();
+
+    // Clicking the trash icon opens confirmation dialog without deleting yet
+    await user.click(screen.getByTitle("Delete Remote Connection"));
+    const dialog = await screen.findByRole("dialog");
+    expect(
+      within(dialog).getByText(/Delete Remote Connection/i),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByText(/Prod Pinecone RO/i)).toBeInTheDocument();
+    expect(
+      state.calls.some((c) => c.cmd === "delete_remote_connection"),
+    ).toBe(false);
+
+    // Cancelling keeps the remote connection intact
+    await user.click(within(dialog).getByRole("button", { name: /Cancel/i }));
+    expect(screen.getByText("Prod Pinecone RO")).toBeInTheDocument();
+    expect(
+      state.calls.some((c) => c.cmd === "delete_remote_connection"),
+    ).toBe(false);
+
+    // Confirming deletes the remote connection
+    await user.click(screen.getByTitle("Delete Remote Connection"));
+    const confirmDialog = await screen.findByRole("dialog");
+    await user.click(
+      within(confirmDialog).getByRole("button", {
+        name: /Delete Connection/i,
+      }),
+    );
+
+    await waitFor(() => {
+      expect(
+        state.calls.some((c) => c.cmd === "delete_remote_connection"),
+      ).toBe(true);
+    });
+    await waitFor(() => {
+      expect(screen.queryByText("Prod Pinecone RO")).not.toBeInTheDocument();
+    });
+  });
+
   it("supports Ctrl+B and titlebar sidebar toggle, plus keyboard & double-click width resize", async () => {
     const user = userEvent.setup();
     render(<App />);
