@@ -19,12 +19,14 @@ import type {
 } from "@/types/explorer";
 import type {
   CatalogEngineView,
+  CleanupResult,
   ConnectionGroup,
   InstalledEngine,
   InstallProgressEvent,
   InstanceMetrics,
   InstanceRecord,
   LogEntry,
+  StorageUsageSummary,
   Tag,
 } from "@/types/runtime";
 import type { CloseBehavior } from "@/types/system";
@@ -46,6 +48,12 @@ export interface MockBackendState {
     resolve: (val: InstalledEngine) => void;
     reject: (err: Error) => void;
   };
+  holdCleanup?: boolean;
+  deferredCleanup?: {
+    resolve: (val: CleanupResult) => void;
+    reject: (err: Error) => void;
+  };
+  storageUsageOverride?: Partial<StorageUsageSummary>;
   instances: InstanceRecord[];
   metrics: Record<string, InstanceMetrics>;
   logs: Record<string, LogEntry[]>;
@@ -431,6 +439,7 @@ export function resetAppStores(options?: { onboardingCompleted?: boolean }) {
     installProgress: {},
     activeInstalls: {},
     uninstallingEngines: {},
+    cleaningUnused: false,
     logsByInstance: {},
     selectedConnectionKey: null,
     activeLogInstanceId: null,
@@ -695,8 +704,14 @@ export function setupTauriMocks(
           logs_bytes: 8192,
           engines: [],
           instances: [],
+          ...(state.storageUsageOverride ?? {}),
         };
       case "cleanup_unused_engines":
+        if (state.holdCleanup) {
+          return new Promise<CleanupResult>((resolve, reject) => {
+            state.deferredCleanup = { resolve, reject };
+          });
+        }
         return {
           removed_count: 0,
           freed_bytes: 0,

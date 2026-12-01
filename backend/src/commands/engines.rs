@@ -1,4 +1,6 @@
+use std::collections::HashSet;
 use std::path::Path;
+use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::Serialize;
@@ -14,6 +16,55 @@ use crate::AppState;
 
 pub const UNUSED_ENGINE_GRACE_DAYS: u64 = 7;
 const SECS_PER_DAY: i64 = 86_400;
+
+pub fn engine_uninstall_key(engine_type: &str, version: &str) -> String {
+    format!("{}@{}", engine_type, version)
+}
+
+pub fn ensure_engine_not_uninstalling(
+    uninstalling: &Mutex<HashSet<String>>,
+    engine_type: &str,
+    version: &str,
+) -> Result<(), String> {
+    let key = engine_uninstall_key(engine_type, version);
+    let locked = uninstalling
+        .lock()
+        .map(|guard| guard.contains(&key))
+        .unwrap_or(false);
+    if locked {
+        return Err(format!(
+            "Cannot use {} v{} while it is being uninstalled or cleaned up.",
+            engine_type, version
+        ));
+    }
+    Ok(())
+}
+
+struct UninstallLockGuard {
+    set: Arc<Mutex<HashSet<String>>>,
+    keys: Vec<String>,
+}
+
+impl UninstallLockGuard {
+    fn acquire(set: Arc<Mutex<HashSet<String>>>, keys: Vec<String>) -> Self {
+        if let Ok(mut guard) = set.lock() {
+            for key in &keys {
+                guard.insert(key.clone());
+            }
+        }
+        Self { set, keys }
+    }
+}
+
+impl Drop for UninstallLockGuard {
+    fn drop(&mut self) {
+        if let Ok(mut guard) = self.set.lock() {
+            for key in &self.keys {
+                guard.remove(key);
+            }
+        }
+    }
+}
 
 #[derive(Debug, Clone, Serialize)]
 pub struct InstalledEngineStorage {
@@ -332,7 +383,35 @@ pub async fn cleanup_unused_engines(
     state: State<'_, AppState>,
     min_unused_days: Option<u64>,
 ) -> Result<CleanupResult, String> {
-    cleanup_unused_engines_inner(&state.db, min_unused_days)
+    let db = Arc::clone(&state.db);
+    let uninstalling_set = Arc::clone(&state.uninstalling_engines);
+
+    let candidate_keys: Vec<String> = {
+        let installed = db.list_installed_engines().map_err(|e| e.to_string())?;
+        let now_secs = current_unix_secs();
+        let mut keys = Vec::new();
+        for eng in installed {
+            let refs = db
+                .list_instances_using_engine(&eng.engine_type, &eng.version)
+                .map_err(|e| e.to_string())?;
+            if !refs.is_empty() {
+                continue;
+            }
+            if let Some(min_days) = min_unused_days {
+                let days = unused_days_for_engine(eng.installed_at, eng.last_used_at, now_secs);
+                if days < min_days {
+                    continue;
+                }
+            }
+            keys.push(engine_uninstall_key(&eng.engine_type, &eng.version));
+        }
+        keys
+    };
+
+    let _guard = UninstallLockGuard::acquire(uninstalling_set, candidate_keys);
+    tokio::task::spawn_blocking(move || cleanup_unused_engines_inner(&db, min_unused_days))
+        .await
+        .map_err(|e| format!("Cleanup task failed: {}", e))?
 }
 
 #[tauri::command]
@@ -360,6 +439,7 @@ pub async fn install_engine(
 
 #[tauri::command]
 pub async fn uninstall_engine(state: State<'_, AppState>, id: String) -> Result<(), String> {
+    let mut lock_keys = Vec::new();
     if let Ok(Some(engine)) = state.db.get_installed_engine(&id) {
         if let Ok(refs) = state
             .db
@@ -374,8 +454,16 @@ pub async fn uninstall_engine(state: State<'_, AppState>, id: String) -> Result<
                 }
             }
         }
+        lock_keys.push(engine_uninstall_key(&engine.engine_type, &engine.version));
     }
-    installer::uninstall_engine(&state.db, &id).map_err(|e| e.to_string())
+
+    let _guard = UninstallLockGuard::acquire(Arc::clone(&state.uninstalling_engines), lock_keys);
+    let db = Arc::clone(&state.db);
+    tokio::task::spawn_blocking(move || {
+        installer::uninstall_engine(&db, &id).map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| format!("Uninstall task failed: {}", e))?
 }
 
 #[cfg(test)]
@@ -576,5 +664,24 @@ mod tests {
         assert_eq!(summary.engines.len(), 1);
         assert_eq!(summary.engines[0].unused_days, Some(0));
         assert!(!summary.engines[0].is_stale_unused);
+    }
+
+    #[test]
+    fn uninstall_lock_guard_blocks_engine_usage_until_dropped() {
+        let set = Arc::new(Mutex::new(HashSet::new()));
+        assert!(ensure_engine_not_uninstalling(&set, "chroma", "1.4.4").is_ok());
+
+        {
+            let _guard = UninstallLockGuard::acquire(
+                Arc::clone(&set),
+                vec![engine_uninstall_key("chroma", "1.4.4")],
+            );
+            let err = ensure_engine_not_uninstalling(&set, "chroma", "1.4.4")
+                .expect_err("should reject while uninstalling");
+            assert!(err.contains("chroma v1.4.4"));
+            assert!(ensure_engine_not_uninstalling(&set, "qdrant", "1.20.2").is_ok());
+        }
+
+        assert!(ensure_engine_not_uninstalling(&set, "chroma", "1.4.4").is_ok());
     }
 }

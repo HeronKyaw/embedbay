@@ -273,7 +273,7 @@ export function OsSupportBadges({
                   )}
                 </span>
               </TooltipTrigger>
-              <TooltipContent side="top">
+              <TooltipContent side="top" align="start">
                 <span className="font-mono text-[10px]">
                   {entry.universal
                     ? "Universal built-in runtime (all architectures)"
@@ -322,7 +322,7 @@ export function OsSupportBadges({
           );
         })}
       </TooltipTrigger>
-      <TooltipContent side="top" className="px-3 py-2">
+      <TooltipContent side="top" align="start" className="px-3 py-2">
         {tooltipBody}
       </TooltipContent>
     </Tooltip>

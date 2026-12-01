@@ -351,12 +351,16 @@ describe("Engine Store & Local Runtimes", () => {
     );
     expect(esBadge).toBeInTheDocument();
 
-    // Hovering reveals tooltip with architecture breakdown
+    // Hovering reveals tooltip with architecture breakdown aligned to left edge (prevents sidebar clipping)
     await user.hover(esBadge);
     const tooltip = await screen.findByRole("tooltip");
+    expect(tooltip.className).toContain("left-0");
     expect(within(tooltip).getByText("Local runtime support")).toBeInTheDocument();
     expect(within(tooltip).getByText("Apple Silicon")).toBeInTheDocument();
     expect(within(tooltip).queryByText(/Intel/)).not.toBeInTheDocument();
+
+    // Card footer no longer renders default port
+    expect(screen.queryByText(/:9200/)).not.toBeInTheDocument();
 
     // Universal embedded engine shows Universal summary
     expect(
@@ -373,5 +377,129 @@ describe("Engine Store & Local Runtimes", () => {
     expect(within(detailPlatforms).getByText("macOS")).toBeInTheDocument();
     expect(within(detailPlatforms).getByText("Apple Silicon")).toBeInTheDocument();
     expect(within(detailPlatforms).getByText("Linux")).toBeInTheDocument();
+  });
+
+  it("tracks Clean Up Unused in Background Activity and blocks instance creation across Store, Detail, and CreateInstanceModal", async () => {
+    // Make Chroma installed & stale-unused so the Store banner appears
+    state.installedEngines.push({
+      id: "eng-chroma-144",
+      engine_type: "chroma",
+      version: "1.4.4",
+      target_triple: "x86_64-pc-windows-msvc",
+      binary_path: "C:\\Users\\qa\\AppData\\Local\\com.embedbay.app\\bin\\chroma\\1.4.4\\chroma.exe",
+      sha256: "8697d3f5f55c4f982c6e114ac01cf006",
+      installed_at: Math.floor(Date.now() / 1000) - 10 * 86400,
+      last_used_at: null,
+    });
+    const chromaEntry = state.catalog.find((e) => e.engine_type === "chroma");
+    if (chromaEntry && chromaEntry.versions[0]) {
+      chromaEntry.versions[0].installed = true;
+      chromaEntry.versions[0].installed_id = "eng-chroma-144";
+    }
+    state.storageUsageOverride = {
+      unused_engine_count: 1,
+      unused_engine_bytes: 55364096,
+      stale_unused_engine_count: 1,
+      stale_unused_engine_bytes: 55364096,
+      unused_grace_days: 7,
+      engines: [
+        {
+          id: "eng-chroma-144",
+          engine_type: "chroma",
+          version: "1.4.4",
+          binary_path: "C:\\Users\\qa\\AppData\\Local\\com.embedbay.app\\bin\\chroma\\1.4.4\\chroma.exe",
+          size_bytes: 55364096,
+          in_use_by: [],
+          installed_at: Math.floor(Date.now() / 1000) - 10 * 86400,
+          last_used_at: null,
+          unused_days: 10,
+          is_stale_unused: true,
+        },
+      ],
+    };
+    state.holdCleanup = true;
+
+    const user = userEvent.setup();
+    render(<App />);
+
+    const nav = await screen.findByLabelText("Primary Navigation");
+    await user.click(within(nav).getByRole("button", { name: /Engine Store/i }));
+
+    // Trigger Clean Up Unused from the Store banner
+    const cleanupBtn = await screen.findByRole("button", {
+      name: /Clean Up Unused/i,
+    });
+    await user.click(cleanupBtn);
+
+    // Background Activity activates and lists Chroma being uninstalled
+    const activityBtn = screen.getByRole("button", {
+      name: "Background Activity",
+    });
+    await waitFor(() => {
+      expect(activityBtn).toHaveAttribute("data-active", "true");
+    });
+    await user.click(activityBtn);
+    const activityDialog = await screen.findByRole("dialog", {
+      name: "Background Activity",
+    });
+    expect(
+      within(activityDialog).getByText(/Uninstalling Chroma v1\.4\.4/i),
+    ).toBeInTheDocument();
+    // Close popover
+    await user.click(
+      within(activityDialog).getByRole("button", {
+        name: "Close background activity",
+      }),
+    );
+
+    // Store card shows uninstalling state and disables Create Instance
+    expect(
+      await screen.findByText(/Uninstalling Chroma v1\.4\.4\.\.\./i),
+    ).toBeInTheDocument();
+    const uninstallingBtn = screen.getByRole("button", {
+      name: /^Uninstalling\.\.\.$/i,
+    });
+    expect(uninstallingBtn).toBeDisabled();
+
+    // Open Chroma Detail page: live uninstall banner shown, Create Instance disabled
+    await user.click(screen.getByText("Chroma"));
+    expect(
+      await screen.findByText(/Creating instances is temporarily disabled/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Create Instance/i }),
+    ).toBeDisabled();
+
+    // Navigate to Local Runtimes -> New Instance modal, select Chroma -> blocked from submitting
+    await user.click(
+      within(nav).getByRole("button", { name: /Local Runtimes/i }),
+    );
+    await user.click(
+      await screen.findByRole("button", { name: /New Instance/i }),
+    );
+    const createDialog = await screen.findByRole("dialog");
+    const engineSelect = within(createDialog).getAllByRole("combobox")[0];
+    await user.selectOptions(engineSelect, "chroma");
+    expect(
+      within(createDialog).getByText(
+        /is currently being uninstalled or cleaned up/i,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(createDialog).getByRole("button", { name: /^Create Instance$/i }),
+    ).toBeDisabled();
+
+    // Complete cleanup and verify Background Activity returns to idle
+    state.deferredCleanup?.resolve({
+      removed_count: 1,
+      freed_bytes: 55364096,
+      removed_ids: ["eng-chroma-144"],
+      skipped: [],
+    });
+    await waitFor(() => {
+      expect(
+        screen.getByRole("button", { name: "Background Activity" }),
+      ).toHaveAttribute("data-active", "false");
+    });
   });
 });

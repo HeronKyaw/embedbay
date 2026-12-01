@@ -42,6 +42,7 @@ export function CreateInstanceModal({
   const closeModal = useRuntimeStore((s) => s.closeInstanceModal);
   const catalog = useRuntimeStore((s) => s.catalog);
   const installedEngines = useRuntimeStore((s) => s.installedEngines);
+  const uninstallingEngines = useRuntimeStore((s) => s.uninstallingEngines);
   const instances = useRuntimeStore((s) => s.instances);
   const metrics = useRuntimeStore((s) => s.metrics);
   const groups = useRuntimeStore((s) => s.groups);
@@ -70,6 +71,17 @@ export function CreateInstanceModal({
   const installedForEngine = installedEngines.filter(
     (e) => e.engine_type === engineType,
   );
+  const uninstallingList = React.useMemo(
+    () => Object.values(uninstallingEngines),
+    [uninstallingEngines],
+  );
+  const isVersionUninstalling = React.useCallback(
+    (engType: string, ver: string) =>
+      uninstallingList.some(
+        (u) => u.engineType === engType && u.version === ver,
+      ),
+    [uninstallingList],
+  );
   const catalogEntry = catalog.find((c) => c.engine_type === engineType);
   const isEmbedded =
     catalogEntry?.embedded ??
@@ -78,6 +90,9 @@ export function CreateInstanceModal({
       engineType === "duckdb");
   const isBuiltInEmbedded =
     isEmbedded && (catalogEntry?.versions[0]?.size_bytes ?? 0) === 0;
+  const isSelectedEngineUninstalling = isBuiltInEmbedded
+    ? uninstallingList.some((u) => u.engineType === engineType)
+    : Boolean(engineVersion && isVersionUninstalling(engineType, engineVersion));
   const editingStatus = editing ? (metrics[editing.id]?.status ?? "stopped") : null;
   const isEditingRunning = Boolean(
     editing &&
@@ -120,18 +135,24 @@ export function CreateInstanceModal({
       return;
     }
 
+    const uninstalling = useRuntimeStore.getState().uninstallingEngines;
+    const firstAvailableInstalled =
+      installedEngines.find((i) => !uninstalling[i.id]) ?? installedEngines[0];
     const chosenEngine =
       defaultEngine ??
-      installedEngines[0]?.engine_type ??
+      firstAvailableInstalled?.engine_type ??
       catalog[0]?.engine_type ??
       "qdrant";
     const entry = catalog.find((c) => c.engine_type === chosenEngine);
     const matchingInstalled = installedEngines.filter(
       (i) => i.engine_type === chosenEngine,
     );
+    const preferredVersion =
+      matchingInstalled.find((i) => !uninstalling[i.id]) ??
+      matchingInstalled[0];
 
     setEngineType(chosenEngine);
-    setEngineVersion(matchingInstalled[0]?.version ?? "");
+    setEngineVersion(preferredVersion?.version ?? "");
     const existingNames = useRuntimeStore
       .getState()
       .instances.map((i) => i.name);
@@ -176,7 +197,9 @@ export function CreateInstanceModal({
     const matching = installedEngines.filter(
       (i) => i.engine_type === nextEngine,
     );
-    setEngineVersion(matching[0]?.version ?? "");
+    const preferred =
+      matching.find((i) => !uninstallingEngines[i.id]) ?? matching[0];
+    setEngineVersion(preferred?.version ?? "");
     if (!editing) {
       setName(
         suggestUniqueInstanceName(
@@ -230,6 +253,14 @@ export function CreateInstanceModal({
       toast.error(
         "Instance name already exists",
         "Choose a unique name for this instance.",
+      );
+      return;
+    }
+
+    if (isSelectedEngineUninstalling) {
+      toast.error(
+        "Engine version is being removed",
+        "Wait for uninstall or cleanup to finish, or choose another installed version.",
       );
       return;
     }
@@ -331,6 +362,20 @@ export function CreateInstanceModal({
       maxWidthClass="w-[580px]"
     >
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
+        {isSelectedEngineUninstalling && (
+          <div className="flex items-start gap-2 rounded-lg border border-[var(--status-error)]/40 bg-[var(--status-error)]/10 px-3 py-2 text-[11px] leading-relaxed text-[var(--text-primary)]">
+            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--status-error)]" />
+            <span>
+              <strong>
+                {catalogEntry?.display_name ?? engineType}
+                {engineVersion ? ` v${engineVersion}` : ""}
+              </strong>{" "}
+              is currently being uninstalled or cleaned up. Choose another
+              version or wait until removal finishes.
+            </span>
+          </div>
+        )}
+
         {isEditingRunning && (
           <div className="flex items-start gap-2 rounded-lg border border-[var(--status-starting)]/40 bg-[var(--status-starting)]/10 px-3 py-2 text-[11px] leading-relaxed text-[var(--text-primary)]">
             <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--status-starting)]" />
@@ -379,11 +424,15 @@ export function CreateInstanceModal({
                 onChange={(e) => setEngineVersion(e.target.value)}
                 className="h-8 w-full rounded-md border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-2 font-mono text-xs text-[var(--text-primary)] disabled:opacity-60 disabled:cursor-not-allowed focus:border-[var(--accent-primary)] focus:outline-none"
               >
-                {installedForEngine.map((v) => (
-                  <option key={v.id} value={v.version}>
-                    v{v.version}
-                  </option>
-                ))}
+                {installedForEngine.map((v) => {
+                  const removing = Boolean(uninstallingEngines[v.id]);
+                  return (
+                    <option key={v.id} value={v.version} disabled={removing}>
+                      v{v.version}
+                      {removing ? " (Removing...)" : ""}
+                    </option>
+                  );
+                })}
               </select>
             ) : (
               <div className="flex h-8 items-center justify-between gap-2 rounded-md border border-[var(--status-starting)]/40 bg-[var(--status-starting)]/10 px-2.5 text-[11px] text-[var(--status-starting)]">
@@ -690,7 +739,11 @@ export function CreateInstanceModal({
           <Button type="button" variant="ghost" size="sm" onClick={closeModal}>
             Cancel
           </Button>
-          <Button type="submit" size="sm" disabled={busy || !name.trim()}>
+          <Button
+            type="submit"
+            size="sm"
+            disabled={busy || !name.trim() || isSelectedEngineUninstalling}
+          >
             {editing ? "Save Instance" : "Create Instance"}
           </Button>
         </div>

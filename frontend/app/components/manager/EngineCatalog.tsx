@@ -213,17 +213,6 @@ function EngineCard({
             {engine.description}
           </p>
 
-          <div className="mt-2.5 flex items-center">
-            <OsSupportBadges
-              supportedPlatforms={engine.supported_platforms}
-              supportedTargets={engine.supported_targets}
-              supportedOnCurrentPlatform={isSupported}
-              currentOs={appStatus?.platform.os}
-              currentTargetTriple={appStatus?.platform.target_triple}
-              variant="compact"
-            />
-          </div>
-
           {/* Live Download Progress */}
           {isInstalling && activeInstall && (
             <div
@@ -335,19 +324,30 @@ function EngineCard({
 
         {/* Uniform Card Footer */}
         <div className="mt-4 flex items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-3">
-          <span className="truncate font-mono text-[10px] text-[var(--text-muted)]">
-            {!isSupported
-              ? supportedPlatformsLabel
-                ? `Local: ${supportedPlatformsLabel}`
-                : "Unsupported platform"
-              : isBuiltInZeroDownload
-                ? "Built-in · Zero daemon"
-                : `${recommended ? formatBytes(recommended.size_bytes) : "—"} · :${engine.default_port}${
-                    engine.versions.length > 1
-                      ? ` · ${engine.versions.length} versions`
-                      : ""
-                  }`}
-          </span>
+          <div className="flex min-w-0 items-center gap-2">
+            <OsSupportBadges
+              supportedPlatforms={engine.supported_platforms}
+              supportedTargets={engine.supported_targets}
+              supportedOnCurrentPlatform={isSupported}
+              currentOs={appStatus?.platform.os}
+              currentTargetTriple={appStatus?.platform.target_triple}
+              variant="compact"
+              className="shrink-0"
+            />
+            <span className="truncate font-mono text-[10px] text-[var(--text-muted)]">
+              {!isSupported
+                ? supportedPlatformsLabel
+                  ? `Local: ${supportedPlatformsLabel}`
+                  : "Unsupported platform"
+                : isBuiltInZeroDownload
+                  ? "Built-in · Zero daemon"
+                  : `${recommended ? formatBytes(recommended.size_bytes) : "—"}${
+                      engine.versions.length > 1
+                        ? ` · ${engine.versions.length} versions`
+                        : ""
+                    }`}
+            </span>
+          </div>
 
           <div
             className="flex shrink-0 items-center gap-2"

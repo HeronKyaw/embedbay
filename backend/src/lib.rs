@@ -6,8 +6,9 @@ pub mod engines;
 pub mod platform;
 pub mod supervisor;
 
+use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use tauri::{AppHandle, Emitter, Manager, RunEvent};
 use tauri_plugin_autostart::MacosLauncher;
@@ -34,6 +35,7 @@ pub struct AppState {
     pub logs: Arc<InstanceLogStore>,
     pub process_manager: Arc<ProcessManager>,
     pub event_sink: Arc<dyn EventSink>,
+    pub uninstalling_engines: Arc<Mutex<HashSet<String>>>,
     pub is_quitting: AtomicBool,
     pub close_to_tray: AtomicBool,
     pub started_at: std::time::Instant,
@@ -111,6 +113,7 @@ pub fn run() {
                 logs,
                 process_manager,
                 event_sink,
+                uninstalling_engines: Arc::new(Mutex::new(HashSet::new())),
                 is_quitting: AtomicBool::new(false),
                 close_to_tray: AtomicBool::new(close_to_tray),
                 started_at: std::time::Instant::now(),

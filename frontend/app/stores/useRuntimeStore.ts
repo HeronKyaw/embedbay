@@ -3,6 +3,8 @@ import { listen } from "@tauri-apps/api/event";
 import { toast } from "@/components/ui/toast";
 import {
   cancelEngineInstall,
+  cleanupUnusedEngines,
+  getStorageUsage,
   installEngine,
   listActiveInstalls,
   listEngineCatalog,
@@ -15,8 +17,10 @@ import {
 import { listGroups, listTags } from "@/ipc/groupsTags";
 import { getAllInstanceMetrics, listInstances } from "@/ipc/instances";
 import { isTauriRuntime } from "@/ipc/system";
+import { formatBytes } from "@/lib/format";
 import type {
   CatalogEngineView,
+  CleanupResult,
   ConnectionGroup,
   HostResourceMetrics,
   InstalledEngine,
@@ -64,6 +68,7 @@ interface RuntimeState {
   installProgress: Record<string, InstallProgressEvent>;
   activeInstalls: Record<string, InstallProgressEvent>;
   uninstallingEngines: Record<string, ActiveEngineUninstall>;
+  cleaningUnused: boolean;
   logsByInstance: Record<string, LogEntry[]>;
   selectedConnectionKey: string | null; // e.g. "local:<id>" or "remote:<id>"
   activeLogInstanceId: string | null;
@@ -94,6 +99,9 @@ interface RuntimeState {
     displayName: string;
     version: string;
   }) => Promise<boolean>;
+  cleanupUnusedEnginesTracked: (
+    minUnusedDays?: number,
+  ) => Promise<CleanupResult | null>;
   refreshInstances: () => Promise<void>;
   refreshGroupsAndTags: () => Promise<void>;
   setSelectedConnectionKey: (key: string | null) => void;
@@ -128,6 +136,7 @@ export const useRuntimeStore = create<RuntimeState>((set, get) => ({
   installProgress: {},
   activeInstalls: {},
   uninstallingEngines: {},
+  cleaningUnused: false,
   logsByInstance: {},
   selectedConnectionKey: null,
   activeLogInstanceId: null,
@@ -346,6 +355,86 @@ export const useRuntimeStore = create<RuntimeState>((set, get) => ({
     }
   },
 
+  cleanupUnusedEnginesTracked: async (minUnusedDays) => {
+    if (get().cleaningUnused) {
+      return null;
+    }
+
+    set({ cleaningUnused: true });
+    const trackedIds: string[] = [];
+
+    try {
+      const catalog = get().catalog;
+      const displayNameFor = (engineType: string) =>
+        catalog.find((c) => c.engine_type === engineType)?.display_name ??
+        engineType;
+
+      try {
+        const usage = await getStorageUsage();
+        const candidates = usage.engines.filter(
+          (eng) =>
+            eng.in_use_by.length === 0 &&
+            (minUnusedDays === undefined ||
+              (eng.unused_days ?? 0) >= minUnusedDays),
+        );
+        if (candidates.length > 0) {
+          const startedAt = Date.now();
+          set((s) => {
+            const next = { ...s.uninstallingEngines };
+            for (const eng of candidates) {
+              if (!next[eng.id]) {
+                trackedIds.push(eng.id);
+                next[eng.id] = {
+                  installedId: eng.id,
+                  engineType: eng.engine_type,
+                  displayName: displayNameFor(eng.engine_type),
+                  version: eng.version,
+                  startedAt,
+                };
+              }
+            }
+            return { uninstallingEngines: next };
+          });
+        }
+      } catch {
+        // Proceed with cleanup even if pre-inspection fails
+      }
+
+      const result = await cleanupUnusedEngines(minUnusedDays);
+      await get().refreshCatalogAndInstalled();
+
+      if (result.removed_count > 0) {
+        toast.success(
+          `Cleaned up ${result.removed_count} unused engine(s)`,
+          `Freed ${formatBytes(result.freed_bytes)} of disk space.`,
+        );
+      } else {
+        toast.info("Nothing to clean up", "All installed engines are in use.");
+      }
+      if (result.skipped.length > 0) {
+        toast.error("Some versions skipped", result.skipped.join("; "));
+      }
+      return result;
+    } catch (err: unknown) {
+      toast.error(
+        "Storage cleanup failed",
+        err instanceof Error ? err.message : String(err),
+      );
+      return null;
+    } finally {
+      set((s) => {
+        const next = { ...s.uninstallingEngines };
+        for (const id of trackedIds) {
+          delete next[id];
+        }
+        return {
+          uninstallingEngines: next,
+          cleaningUnused: false,
+        };
+      });
+    }
+  },
+
   refreshInstances: async () => {
     const [instances, summary] = await Promise.all([
       listInstances(),
@@ -380,12 +469,32 @@ export const useRuntimeStore = create<RuntimeState>((set, get) => ({
   clearTagFilters: () => set({ selectedTagIds: [] }),
   setStatusFilter: (statusFilter) => set({ statusFilter }),
 
-  openCreateInstanceModal: (defaultEngine) =>
+  openCreateInstanceModal: (defaultEngine) => {
+    if (defaultEngine) {
+      const state = get();
+      const installedForEngine = state.installedEngines.filter(
+        (e) => e.engine_type === defaultEngine,
+      );
+      const allUninstalling =
+        installedForEngine.length > 0 &&
+        installedForEngine.every((e) => Boolean(state.uninstallingEngines[e.id]));
+      if (allUninstalling) {
+        const displayName =
+          state.catalog.find((c) => c.engine_type === defaultEngine)
+            ?.display_name ?? defaultEngine;
+        toast.info(
+          `${displayName} is currently being removed`,
+          "Wait for uninstall or cleanup to finish before creating an instance.",
+        );
+        return;
+      }
+    }
     set({
       createModalOpen: true,
       editingInstance: null,
       createModalDefaultEngine: defaultEngine ?? null,
-    }),
+    });
+  },
 
   openEditInstanceModal: (instance) =>
     set({

@@ -6,6 +6,7 @@ import {
   Boxes,
   CheckCircle2,
   Download,
+  Loader2,
   Pause,
   Play,
   Plus,
@@ -78,9 +79,11 @@ export function EngineDetailView({
   const progressKey = `${engine.engine_type}-${currentVersion?.version ?? ""}`;
   const activeInstall = activeInstalls[progressKey];
   const isInstalling = Boolean(activeInstall);
-  const isUninstalling = Object.values(uninstallingEngines).some(
-    (u) => u.engineType === engine.engine_type,
-  );
+  const activeUninstall =
+    Object.values(uninstallingEngines).find(
+      (u) => u.engineType === engine.engine_type,
+    ) ?? null;
+  const isUninstalling = Boolean(activeUninstall);
   const isCurrentVersionUninstalling = Boolean(
     currentVersion?.installed_id &&
       uninstallingEngines[currentVersion.installed_id],
@@ -389,6 +392,31 @@ export function EngineDetailView({
             )}
           </div>
         )}
+
+        {/* Active Uninstall / Cleanup Progress */}
+        {isUninstalling && activeUninstall && (
+          <div className="mt-5 space-y-2 rounded-xl border border-[var(--status-error)]/40 bg-[var(--status-error)]/10 p-4">
+            <div className="flex items-center justify-between gap-2 text-xs font-semibold text-[var(--text-primary)]">
+              <span className="inline-flex min-w-0 items-center gap-2">
+                <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-[var(--status-error)]" />
+                <span className="truncate">
+                  Uninstalling {engine.display_name} v{activeUninstall.version}
+                  ...
+                </span>
+              </span>
+              <span className="shrink-0 font-mono text-[11px] text-[var(--status-error)]">
+                Removing
+              </span>
+            </div>
+            <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--bg-canvas)]">
+              <div className="h-full w-1/3 animate-pulse rounded-full bg-[var(--status-error)]" />
+            </div>
+            <div className="text-[11px] text-[var(--text-secondary)]">
+              Removing runtime binaries from disk. Creating instances is
+              temporarily disabled until removal finishes.
+            </div>
+          </div>
+        )}
       </section>
 
       {/* Available Versions Table */}
@@ -408,6 +436,9 @@ export function EngineDetailView({
           ) : (
             engine.versions.map((ver) => {
               const isSelected = ver.version === currentVersion?.version;
+              const isVersionUninstalling = Boolean(
+                ver.installed_id && uninstallingEngines[ver.installed_id],
+              );
               return (
                 <div
                   key={ver.version}
@@ -425,7 +456,14 @@ export function EngineDetailView({
                     {ver.recommended && (
                       <Badge variant="accent">Recommended</Badge>
                     )}
-                    {ver.installed && <Badge variant="running">Installed</Badge>}
+                    {isVersionUninstalling ? (
+                      <Badge variant="error">
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                        Removing...
+                      </Badge>
+                    ) : (
+                      ver.installed && <Badge variant="running">Installed</Badge>
+                    )}
                     <span className="font-mono text-[11px] text-[var(--text-muted)]">
                       {ver.size_bytes === 0
                         ? "Built-in"
