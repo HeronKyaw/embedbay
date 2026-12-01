@@ -459,7 +459,7 @@
     {
       "engine_type": "duckdb",
       "display_name": "DuckDB + vss",
-      "description": "On-demand zero-daemon analytical vector engine using official duckdb.exe CLI (0 MB idle RAM, real .duckdb files).",
+      "description": "On-demand zero-daemon analytical vector engine using the official DuckDB CLI (0 MB idle RAM, real .duckdb files).",
       "tier": 1,
       "embedded": true,
       "runtime_kind": "embedded",

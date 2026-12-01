@@ -73,10 +73,15 @@ impl EngineProvider for MariaDbProvider {
             } else {
                 bin_install_db
             };
+            #[cfg(unix)]
+            let _ = platform::ensure_executable(&install_db);
             let mut cmd = std::process::Command::new(&install_db);
             cmd.arg(format!("--datadir={}", data_dir.to_string_lossy()));
             #[cfg(unix)]
-            cmd.arg(format!("--basedir={}", basedir.to_string_lossy()));
+            {
+                cmd.arg(format!("--basedir={}", basedir.to_string_lossy()));
+                cmd.arg("--auth-root-authentication-method=normal");
+            }
             platform::configure_std_command(&mut cmd);
             let output = cmd.output().map_err(|e| {
                 EngineError::Config(format!(

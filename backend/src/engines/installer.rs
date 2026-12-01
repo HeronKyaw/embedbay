@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use std::fs::{self, File};
-use std::io::{self, Write};
+use std::io::{self, Read, Write};
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -713,9 +713,34 @@ pub fn extract_zip(archive_path: &Path, dest_dir: &Path) -> Result<(), InstallEr
             .enclosed_name()
             .ok_or_else(|| InstallError::UnsafePath(entry.name().to_string()))?;
         let rel = sanitize_rel_path(&enclosed)?;
-        let out_path = dest_dir.join(rel);
+        let out_path = dest_dir.join(&rel);
+        let is_symlink = entry.is_symlink()
+            || entry
+                .unix_mode()
+                .is_some_and(|mode| (mode & 0o170000) == 0o120000);
 
-        if entry.is_dir() {
+        if is_symlink {
+            let mut target_str = String::new();
+            io::Read::take(&mut entry, 4096).read_to_string(&mut target_str)?;
+            let target_str = target_str.trim_end_matches(['\r', '\n']);
+            if target_str.is_empty() {
+                return Err(InstallError::UnsafePath(format!(
+                    "symlink missing target: {}",
+                    rel.display()
+                )));
+            }
+            validate_archive_symlink(&rel, Path::new(target_str))?;
+            if let Some(parent) = out_path.parent() {
+                fs::create_dir_all(parent)?;
+            }
+            #[cfg(unix)]
+            {
+                if out_path.exists() || out_path.symlink_metadata().is_ok() {
+                    let _ = fs::remove_file(&out_path);
+                }
+                std::os::unix::fs::symlink(target_str, &out_path)?;
+            }
+        } else if entry.is_dir() {
             fs::create_dir_all(&out_path)?;
         } else {
             if let Some(parent) = out_path.parent() {
@@ -795,16 +820,6 @@ pub fn extract_tar_gz(archive_path: &Path, dest_dir: &Path) -> Result<(), Instal
     for entry_res in entries {
         let mut entry = entry_res.map_err(|e| InstallError::Extract(e.to_string()))?;
         let entry_type = entry.header().entry_type();
-        if entry_type.is_hard_link() {
-            let p = entry
-                .path()
-                .map(|v| v.to_string_lossy().into_owned())
-                .unwrap_or_else(|_| "hardlink".to_string());
-            return Err(InstallError::UnsafePath(format!(
-                "hard link entry rejected in archive: {}",
-                p
-            )));
-        }
 
         let raw_path = entry
             .path()
@@ -816,6 +831,37 @@ pub fn extract_tar_gz(archive_path: &Path, dest_dir: &Path) -> Result<(), Instal
             Err(e) => return Err(e),
         };
         let out_path = dest_dir.join(&rel);
+
+        if entry_type.is_hard_link() {
+            let target = entry
+                .link_name()
+                .map_err(|e| InstallError::Extract(e.to_string()))?
+                .ok_or_else(|| {
+                    InstallError::UnsafePath(format!(
+                        "hard link missing target: {}",
+                        rel.display()
+                    ))
+                })?
+                .into_owned();
+            let clean_target = sanitize_rel_path(&target)?;
+            let target_path = dest_dir.join(&clean_target);
+            if !target_path.is_file() {
+                return Err(InstallError::Extract(format!(
+                    "hard link target not found in archive: {} -> {}",
+                    rel.display(),
+                    clean_target.display()
+                )));
+            }
+            if let Some(parent) = out_path.parent() {
+                fs::create_dir_all(parent)?;
+            }
+            if out_path.exists() || out_path.symlink_metadata().is_ok() {
+                let _ = fs::remove_file(&out_path);
+            }
+            fs::hard_link(&target_path, &out_path)
+                .or_else(|_| fs::copy(&target_path, &out_path).map(|_| ()))?;
+            continue;
+        }
 
         if entry_type.is_symlink() {
             let target = entry
@@ -1121,6 +1167,120 @@ mod tests {
         assert!(validate_archive_symlink(Path::new("a/b/link"), Path::new("../c/target")).is_ok());
         assert!(validate_archive_symlink(Path::new("a/link"), Path::new("../../etc/passwd")).is_err());
         assert!(validate_archive_symlink(Path::new("link"), Path::new("/etc/passwd")).is_err());
+    }
+
+    #[test]
+    fn extract_zip_handles_internal_symlinks_and_rejects_escapes() {
+        let dir = tempfile::tempdir().expect("temp dir");
+
+        // Safe internal symlink in zip
+        let safe_zip = dir.path().join("safe-sym.zip");
+        {
+            let file = File::create(&safe_zip).expect("create safe zip");
+            let mut zw = zip::ZipWriter::new(file);
+            let file_opts = zip::write::SimpleFileOptions::default().unix_permissions(0o755);
+            zw.start_file("lib/libredisearch.1.dylib", file_opts)
+                .expect("start real file");
+            zw.write_all(b"dylib-bytes").expect("write real file");
+
+            zw.add_symlink(
+                "lib/libredisearch.dylib",
+                "libredisearch.1.dylib",
+                zip::write::SimpleFileOptions::default(),
+            )
+            .expect("add symlink");
+            zw.finish().expect("finish safe zip");
+        }
+        let safe_out = dir.path().join("safe-out");
+        fs::create_dir_all(&safe_out).expect("mkdir safe-out");
+        extract_zip(&safe_zip, &safe_out).expect("safe symlink zip must extract");
+        assert!(safe_out.join("lib").join("libredisearch.1.dylib").is_file());
+        #[cfg(unix)]
+        {
+            let link_meta = fs::symlink_metadata(safe_out.join("lib").join("libredisearch.dylib"))
+                .expect("symlink metadata");
+            assert!(link_meta.file_type().is_symlink());
+            assert_eq!(
+                fs::read_link(safe_out.join("lib").join("libredisearch.dylib")).expect("read_link"),
+                Path::new("libredisearch.1.dylib")
+            );
+        }
+
+        // Escaping symlink in zip must be rejected
+        let evil_zip = dir.path().join("evil-sym.zip");
+        {
+            let file = File::create(&evil_zip).expect("create evil zip");
+            let mut zw = zip::ZipWriter::new(file);
+            zw.add_symlink(
+                "lib/escape",
+                "../../etc/passwd",
+                zip::write::SimpleFileOptions::default(),
+            )
+            .expect("add evil symlink");
+            zw.finish().expect("finish evil zip");
+        }
+        let evil_out = dir.path().join("evil-out");
+        fs::create_dir_all(&evil_out).expect("mkdir evil-out");
+        let err = extract_zip(&evil_zip, &evil_out).expect_err("escaping zip symlink must fail");
+        assert!(matches!(err, InstallError::UnsafePath(_)));
+    }
+
+    #[test]
+    fn extract_tar_gz_handles_internal_hard_links_and_rejects_escapes() {
+        let dir = tempfile::tempdir().expect("temp dir");
+
+        // Safe internal hard link in tar.gz
+        let safe_tgz = dir.path().join("safe-hl.tar.gz");
+        {
+            let file = File::create(&safe_tgz).expect("create safe tgz");
+            let enc = GzEncoder::new(file, Compression::default());
+            let mut builder = tar::Builder::new(enc);
+
+            let data = b"shared-binary";
+            let mut header = tar::Header::new_gnu();
+            header.set_size(data.len() as u64);
+            header.set_mode(0o755);
+            header.set_cksum();
+            builder
+                .append_data(&mut header, "bin/mariadbd", &data[..])
+                .expect("append file");
+
+            let mut link_hdr = tar::Header::new_gnu();
+            link_hdr.set_entry_type(tar::EntryType::Link);
+            link_hdr.set_size(0);
+            link_hdr.set_mode(0o755);
+            builder
+                .append_link(&mut link_hdr, "bin/mysqld", "bin/mariadbd")
+                .expect("append hard link");
+            builder.finish().expect("finish tar");
+        }
+        let safe_out = dir.path().join("hl-safe-out");
+        fs::create_dir_all(&safe_out).expect("mkdir");
+        extract_tar_gz(&safe_tgz, &safe_out).expect("safe hard link must extract");
+        assert_eq!(
+            fs::read(safe_out.join("bin").join("mysqld")).expect("read hard link"),
+            b"shared-binary"
+        );
+
+        // Escaping hard link must be rejected
+        let evil_tgz = dir.path().join("evil-hl.tar.gz");
+        {
+            let file = File::create(&evil_tgz).expect("create evil tgz");
+            let enc = GzEncoder::new(file, Compression::default());
+            let mut builder = tar::Builder::new(enc);
+            let mut link_hdr = tar::Header::new_gnu();
+            link_hdr.set_entry_type(tar::EntryType::Link);
+            link_hdr.set_size(0);
+            link_hdr.set_mode(0o755);
+            builder
+                .append_link(&mut link_hdr, "bin/pwn", "../../etc/passwd")
+                .expect("append evil hard link");
+            builder.finish().expect("finish evil tar");
+        }
+        let evil_out = dir.path().join("hl-evil-out");
+        fs::create_dir_all(&evil_out).expect("mkdir");
+        let err = extract_tar_gz(&evil_tgz, &evil_out).expect_err("escaping hard link must fail");
+        assert!(matches!(err, InstallError::UnsafePath(_)));
     }
 
     #[test]

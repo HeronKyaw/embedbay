@@ -38,6 +38,7 @@ import {
 import { isTauriRuntime } from "@/ipc/system";
 import { generateSearchSnippets } from "@/lib/snippets";
 import { cn } from "@/lib/utils";
+import { useAppStore } from "@/stores/useAppStore";
 import { useRuntimeStore } from "@/stores/useRuntimeStore";
 import { useTabsStore, type WorkspaceTab } from "@/stores/useTabsStore";
 import type {
@@ -76,6 +77,7 @@ export function SearchPlayground({
   const [snippetOpen, setSnippetOpen] = React.useState(false);
   const [compareMode, setCompareMode] = React.useState(false);
 
+  const isMac = useAppStore((s) => s.appStatus?.platform.os === "macos");
   const [historyOpen, setHistoryOpen] = React.useState(false);
   const [presetsOpen, setPresetsOpen] = React.useState(false);
   const [savePresetOpen, setSavePresetOpen] = React.useState(false);
@@ -629,7 +631,7 @@ export function SearchPlayground({
                         void handleRunSearch();
                       }
                     }}
-                    placeholder="Enter natural language query (Ctrl+Enter to search)..."
+                    placeholder={`Enter natural language query (${isMac ? "⌘+Enter" : "Ctrl+Enter"} to search)...`}
                     className="h-9 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-strong)] focus:outline-none"
                   />
                   <div className="flex items-center gap-1.5">
