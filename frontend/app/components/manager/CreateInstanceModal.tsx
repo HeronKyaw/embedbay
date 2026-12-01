@@ -725,6 +725,16 @@ export function CreateInstanceModal({
                 (e.g. {`{"user": "root", "pass": "root"}`})
               </span>
             )}
+            {engineType === "weaviate" && (
+              <span className="font-mono text-[10px] text-[var(--text-muted)]">
+                (e.g. {`{"api_key": ""}`})
+              </span>
+            )}
+            {engineType === "redis_stack" && (
+              <span className="font-mono text-[10px] text-[var(--text-muted)]">
+                (e.g. {`{"password": "", "maxmemory": "256mb"}`})
+              </span>
+            )}
           </label>
           <textarea
             rows={2}

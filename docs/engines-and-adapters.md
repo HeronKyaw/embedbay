@@ -19,6 +19,8 @@ EmbedBay supports **Tier 1** locally managed or embedded engines and **Tier 2** 
 | **OpenSearch** | `bin/opensearch.bat` (bundled OpenJDK) | HTTP `9201` | `GET /_cluster/health` | Apache-2.0 single-node cluster (`plugins.security.disabled: true`, `knn_vector` Lucene HNSW engine, configurable `heap_mb`). |
 | **MariaDB 11.8 Vector** | `bin/mariadbd.exe` | TCP `3306` | TCP connect (`mysql_async`) | Initializes portable data dir via `mariadb-install-db.exe`, configures `my.ini`, creates `embedbay` DB with native `VECTOR(N)` + HNSW index, and stops via `mariadb-admin shutdown`. |
 | **DuckDB + vss** | On-demand `duckdb.exe` CLI | None | CLI `SELECT version()` | Zero-daemon analytical engine storing real `vectors.duckdb` files (`0 MB` idle RAM) with vectorized `array_cosine_similarity` + best-effort `vss` HNSW indexing. |
+| **Weaviate** *(macOS & Linux)* | `weaviate` | HTTP `8080`, gRPC `50051` | `GET /v1/.well-known/ready` | Standalone Go binary with isolated `PERSISTENCE_DATA_PATH`, anonymous loopback access by default (or optional `api_key` in `config_json`), and `DISABLE_TELEMETRY=true`. |
+| **Redis Stack** *(macOS & Linux)* | `bin/redis-server` + `lib/redisearch.so` | TCP `6379` | TCP connect | Generates isolated `config/redis.conf` with bundled RediSearch + RedisJSON modules, AOF persistence, and optional `password` / `maxmemory` overrides in `config_json`. |
 
 ### Updating the Engine Manifest
 

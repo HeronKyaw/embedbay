@@ -557,6 +557,54 @@ async function main() {
     console.warn(`Skipping mariadb auto-refresh: ${String(err)}`);
   }
 
+  // Weaviate (macOS universal zip + Linux amd64 tar.gz; no native Windows binary)
+  await hydrateGitHubEngine(manifest, {
+    engineType: "weaviate",
+    repo: "weaviate/weaviate",
+    targets: [
+      {
+        target: "aarch64-apple-darwin",
+        assetMatch: (n) => n.endsWith("-darwin-all.zip"),
+        archiveType: "zip",
+        binaryRelPath: "weaviate",
+      },
+      {
+        target: "x86_64-apple-darwin",
+        assetMatch: (n) => n.endsWith("-darwin-all.zip"),
+        archiveType: "zip",
+        binaryRelPath: "weaviate",
+      },
+      {
+        target: "x86_64-unknown-linux-gnu",
+        assetMatch: (n) => n.endsWith("-linux-amd64.tar.gz"),
+        archiveType: "tar_gz",
+        binaryRelPath: "weaviate",
+      },
+    ],
+  });
+
+  // Redis Stack Server (macOS arm64/x64 zip + Linux x64 tar.gz; no native Windows binary)
+  await hydrateUrlTargets(manifest, "redis_stack", "7.4.0-v8", [
+    {
+      target: "aarch64-apple-darwin",
+      url: "https://packages.redis.io/redis-stack/redis-stack-server-7.4.0-v8.sonoma.arm64.zip",
+      archiveType: "zip",
+      binaryRelPath: "bin/redis-server",
+    },
+    {
+      target: "x86_64-apple-darwin",
+      url: "https://packages.redis.io/redis-stack/redis-stack-server-7.4.0-v8.ventura.x86_64.zip",
+      archiveType: "zip",
+      binaryRelPath: "bin/redis-server",
+    },
+    {
+      target: "x86_64-unknown-linux-gnu",
+      url: "https://packages.redis.io/redis-stack/redis-stack-server-7.4.0-v8.jammy.x86_64.tar.gz",
+      archiveType: "tar_gz",
+      binaryRelPath: "bin/redis-server",
+    },
+  ]);
+
   if (shouldWrite) {
     manifest.updated_at = new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
     fs.writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, "utf-8");

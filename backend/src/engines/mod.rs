@@ -9,8 +9,10 @@ pub mod meilisearch;
 pub mod opensearch;
 pub mod pgvector;
 pub mod qdrant;
+pub mod redis_stack;
 pub mod sqlite_vec;
 pub mod surrealdb;
+pub mod weaviate;
 
 use std::path::{Path, PathBuf};
 
@@ -114,6 +116,8 @@ pub fn get_provider(engine_type: &str) -> Result<Box<dyn EngineProvider>, Engine
         "opensearch" => Ok(Box::new(opensearch::OpenSearchProvider)),
         "mariadb" => Ok(Box::new(mariadb::MariaDbProvider)),
         "duckdb" => Ok(Box::new(duckdb::DuckDbProvider)),
+        "weaviate" => Ok(Box::new(weaviate::WeaviateProvider)),
+        "redis_stack" => Ok(Box::new(redis_stack::RedisStackProvider)),
         other => Err(EngineError::UnsupportedEngine(other.to_string())),
     }
 }

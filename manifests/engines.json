@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-28T09:30:56Z",
+  "updated_at": "2026-12-01T09:45:00Z",
   "engines": [
     {
       "engine_type": "qdrant",
@@ -503,6 +503,96 @@
               "size_bytes": 24797496,
               "archive_type": "tar_gz",
               "binary_rel_path": "duckdb",
+              "extra_archives": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "engine_type": "weaviate",
+      "display_name": "Weaviate",
+      "description": "Cloud-native open-source vector & hybrid search database written in Go with GraphQL, REST, and gRPC APIs.",
+      "tier": 1,
+      "embedded": false,
+      "runtime_kind": "native",
+      "ram_hint": "~150–400 MB",
+      "category": "hybrid_search",
+      "install_notice": null,
+      "default_port": 8080,
+      "default_grpc_port": 50051,
+      "versions": [
+        {
+          "version": "1.41.0",
+          "recommended": true,
+          "targets": {
+            "aarch64-apple-darwin": {
+              "url": "https://github.com/weaviate/weaviate/releases/download/v1.41.0/weaviate-v1.41.0-darwin-all.zip",
+              "sha256": "289ff05f1fe7ab891f61e8d0d406185736f7f8c26c1e20e9268ba4bb90d87f05",
+              "size_bytes": 172790434,
+              "archive_type": "zip",
+              "binary_rel_path": "weaviate",
+              "extra_archives": []
+            },
+            "x86_64-apple-darwin": {
+              "url": "https://github.com/weaviate/weaviate/releases/download/v1.41.0/weaviate-v1.41.0-darwin-all.zip",
+              "sha256": "289ff05f1fe7ab891f61e8d0d406185736f7f8c26c1e20e9268ba4bb90d87f05",
+              "size_bytes": 172790434,
+              "archive_type": "zip",
+              "binary_rel_path": "weaviate",
+              "extra_archives": []
+            },
+            "x86_64-unknown-linux-gnu": {
+              "url": "https://github.com/weaviate/weaviate/releases/download/v1.41.0/weaviate-v1.41.0-linux-amd64.tar.gz",
+              "sha256": "fcaed89f2b1434aee91fc1adc9cb9125135076af512b1de1a1c4fb6ff30cb836",
+              "size_bytes": 84991620,
+              "archive_type": "tar_gz",
+              "binary_rel_path": "weaviate",
+              "extra_archives": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "engine_type": "redis_stack",
+      "display_name": "Redis Stack",
+      "description": "In-memory multi-model database bundled with RediSearch HNSW/FLAT vector indexing and RedisJSON.",
+      "tier": 1,
+      "embedded": false,
+      "runtime_kind": "native",
+      "ram_hint": "~50–200 MB",
+      "category": "multimodel",
+      "install_notice": null,
+      "default_port": 6379,
+      "default_grpc_port": null,
+      "versions": [
+        {
+          "version": "7.4.0-v8",
+          "recommended": true,
+          "targets": {
+            "aarch64-apple-darwin": {
+              "url": "https://packages.redis.io/redis-stack/redis-stack-server-7.4.0-v8.sonoma.arm64.zip",
+              "sha256": "4b063a410120843f6e493fa52d433b17ad79b57adc751b9f8050aa81874f04da",
+              "size_bytes": 18814881,
+              "archive_type": "zip",
+              "binary_rel_path": "bin/redis-server",
+              "extra_archives": []
+            },
+            "x86_64-apple-darwin": {
+              "url": "https://packages.redis.io/redis-stack/redis-stack-server-7.4.0-v8.ventura.x86_64.zip",
+              "sha256": "7a1d6cfcfd80c6285e114c3169562a4a2fb0f2a2b70f2a65badf0ca689a4722d",
+              "size_bytes": 31671682,
+              "archive_type": "zip",
+              "binary_rel_path": "bin/redis-server",
+              "extra_archives": []
+            },
+            "x86_64-unknown-linux-gnu": {
+              "url": "https://packages.redis.io/redis-stack/redis-stack-server-7.4.0-v8.jammy.x86_64.tar.gz",
+              "sha256": "b333009ea673c8055e56496a95485ff1f4ba504dd2e1e1ee8687a831aef33715",
+              "size_bytes": 59063835,
+              "archive_type": "tar_gz",
+              "binary_rel_path": "bin/redis-server",
               "extra_archives": []
             }
           }

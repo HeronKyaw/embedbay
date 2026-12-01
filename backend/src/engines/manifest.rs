@@ -444,6 +444,35 @@ mod tests {
             .expect("sqlite_vec");
         assert_eq!(sqlite_vec.supported_targets, vec!["universal".to_string()]);
 
+        // Weaviate & Redis Stack are macOS + Linux only (present on Windows as unsupported)
+        for unix_only in ["weaviate", "redis_stack"] {
+            let win_entry = catalog
+                .iter()
+                .find(|e| e.engine_type == unix_only)
+                .unwrap_or_else(|| panic!("missing unix-only engine '{}'", unix_only));
+            assert!(!win_entry.supported_on_current_platform);
+            assert!(win_entry.versions.is_empty());
+            assert_eq!(
+                win_entry.supported_platforms,
+                vec!["macOS".to_string(), "Linux".to_string()]
+            );
+        }
+
+        for unix_target in ["aarch64-apple-darwin", "x86_64-apple-darwin", "x86_64-unknown-linux-gnu"]
+        {
+            let unix_catalog = service
+                .catalog_for_target(unix_target, &db)
+                .expect("unix catalog");
+            for unix_only in ["weaviate", "redis_stack"] {
+                let entry = unix_catalog
+                    .iter()
+                    .find(|e| e.engine_type == unix_only)
+                    .unwrap_or_else(|| panic!("missing '{}' for {}", unix_only, unix_target));
+                assert!(entry.supported_on_current_platform);
+                assert!(!entry.versions.is_empty());
+            }
+        }
+
         let bundled: EngineManifest =
             serde_json::from_str(BUNDLED_MANIFEST_JSON).expect("parse bundled manifest");
         for engine in &bundled.engines {
