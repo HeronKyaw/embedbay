@@ -21,6 +21,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { EngineIcon } from "@/components/ui/engine-icon";
+import { OsSupportBadges } from "@/components/ui/os-support-badges";
 import { toast } from "@/components/ui/toast";
 import {
   compareVersionStrings,
@@ -53,6 +54,7 @@ function EngineCard({
   const openCreateInstanceModal = useRuntimeStore(
     (s) => s.openCreateInstanceModal,
   );
+  const appStatus = useAppStore((s) => s.appStatus);
 
   const recommended =
     engine.versions.find((v) => v.recommended) ?? engine.versions[0];
@@ -210,6 +212,17 @@ function EngineCard({
           <p className="mt-2 line-clamp-2 min-h-[2.5rem] text-xs leading-relaxed text-[var(--text-secondary)]">
             {engine.description}
           </p>
+
+          <div className="mt-2.5 flex items-center">
+            <OsSupportBadges
+              supportedPlatforms={engine.supported_platforms}
+              supportedTargets={engine.supported_targets}
+              supportedOnCurrentPlatform={isSupported}
+              currentOs={appStatus?.platform.os}
+              currentTargetTriple={appStatus?.platform.target_triple}
+              variant="compact"
+            />
+          </div>
 
           {/* Live Download Progress */}
           {isInstalling && activeInstall && (

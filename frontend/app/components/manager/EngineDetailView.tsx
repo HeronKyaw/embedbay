@@ -17,6 +17,7 @@ import { InstallEngineDialog } from "@/components/manager/InstallEngineDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EngineIcon } from "@/components/ui/engine-icon";
+import { OsSupportBadges } from "@/components/ui/os-support-badges";
 import { InstanceStatusBadge } from "@/components/ui/status-badge";
 import {
   compareVersionStrings,
@@ -270,6 +271,15 @@ export function EngineDetailView({
             <span>gRPC port: :{engine.default_grpc_port}</span>
           )}
         </div>
+
+        <OsSupportBadges
+          supportedPlatforms={engine.supported_platforms}
+          supportedTargets={engine.supported_targets}
+          supportedOnCurrentPlatform={isSupported}
+          currentOs={appStatus?.platform.os}
+          currentTargetTriple={appStatus?.platform.target_triple}
+          variant="detailed"
+        />
 
         {!isSupported && (
           <div className="mt-4 flex items-start gap-2.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-elevated)] p-3 text-xs text-[var(--text-secondary)]">

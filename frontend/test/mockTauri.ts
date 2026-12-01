@@ -89,6 +89,14 @@ export function createDefaultMockState(): MockBackendState {
         install_notice: null,
         default_port: 6333,
         default_grpc_port: 6334,
+        supported_on_current_platform: true,
+        supported_platforms: ["Windows", "macOS", "Linux"],
+        supported_targets: [
+          "aarch64-apple-darwin",
+          "x86_64-apple-darwin",
+          "x86_64-pc-windows-msvc",
+          "x86_64-unknown-linux-gnu",
+        ],
         versions: [
           {
             version: "1.20.2",
@@ -122,6 +130,14 @@ export function createDefaultMockState(): MockBackendState {
         install_notice: null,
         default_port: 8000,
         default_grpc_port: null,
+        supported_on_current_platform: true,
+        supported_platforms: ["Windows", "macOS", "Linux"],
+        supported_targets: [
+          "aarch64-apple-darwin",
+          "x86_64-apple-darwin",
+          "x86_64-pc-windows-msvc",
+          "x86_64-unknown-linux-gnu",
+        ],
         versions: [
           {
             version: "1.4.4",
@@ -146,6 +162,9 @@ export function createDefaultMockState(): MockBackendState {
         install_notice: null,
         default_port: 0,
         default_grpc_port: null,
+        supported_on_current_platform: true,
+        supported_platforms: ["Windows", "macOS", "Linux"],
+        supported_targets: ["universal"],
         versions: [
           {
             version: "embedded-1.0",

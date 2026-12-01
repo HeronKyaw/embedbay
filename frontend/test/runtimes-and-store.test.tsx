@@ -303,4 +303,75 @@ describe("Engine Store & Local Runtimes", () => {
       screen.getByText(/Supported local platforms: Windows, Linux/i),
     ).toBeInTheDocument();
   });
+
+  it("shows OS support icons with architecture tooltips on Store cards and detailed pills on Engine Detail", async () => {
+    state.catalog.push({
+      engine_type: "elasticsearch",
+      display_name: "Elasticsearch",
+      description: "Distributed search and vector engine.",
+      tier: 2,
+      embedded: false,
+      runtime_kind: "jvm",
+      ram_hint: "~1 GB RAM",
+      category: "hybrid_search",
+      install_notice: null,
+      default_port: 9200,
+      default_grpc_port: null,
+      supported_on_current_platform: true,
+      supported_platforms: ["Windows", "macOS", "Linux"],
+      supported_targets: [
+        "aarch64-apple-darwin",
+        "x86_64-pc-windows-msvc",
+        "x86_64-unknown-linux-gnu",
+      ],
+      versions: [
+        {
+          version: "8.17.0",
+          recommended: true,
+          size_bytes: 500_000_000,
+          sha256: "b".repeat(64),
+          archive_type: "zip",
+          installed: false,
+          installed_id: null,
+        },
+      ],
+    });
+
+    const user = userEvent.setup();
+    render(<App />);
+
+    const nav = await screen.findByLabelText("Primary Navigation");
+    await user.click(within(nav).getByRole("button", { name: /Engine Store/i }));
+
+    expect(await screen.findByText("Elasticsearch")).toBeInTheDocument();
+
+    // Compact OS badge group on Elasticsearch card has exact OS + arch aria-label
+    const esBadge = screen.getByLabelText(
+      "Supported OS: Windows (x64), macOS (Apple Silicon), Linux (x64)",
+    );
+    expect(esBadge).toBeInTheDocument();
+
+    // Hovering reveals tooltip with architecture breakdown
+    await user.hover(esBadge);
+    const tooltip = await screen.findByRole("tooltip");
+    expect(within(tooltip).getByText("Local runtime support")).toBeInTheDocument();
+    expect(within(tooltip).getByText("Apple Silicon")).toBeInTheDocument();
+    expect(within(tooltip).queryByText(/Intel/)).not.toBeInTheDocument();
+
+    // Universal embedded engine shows Universal summary
+    expect(
+      screen.getByLabelText("Supported OS: Windows, macOS, Linux (Universal)"),
+    ).toBeInTheDocument();
+
+    // Opening Engine Detail shows detailed platform pills
+    await user.click(screen.getByText("Elasticsearch"));
+    const detailPlatforms = await screen.findByLabelText(
+      "Supported OS: Windows (x64), macOS (Apple Silicon), Linux (x64)",
+    );
+    expect(within(detailPlatforms).getByText("Platforms:")).toBeInTheDocument();
+    expect(within(detailPlatforms).getByText("Windows")).toBeInTheDocument();
+    expect(within(detailPlatforms).getByText("macOS")).toBeInTheDocument();
+    expect(within(detailPlatforms).getByText("Apple Silicon")).toBeInTheDocument();
+    expect(within(detailPlatforms).getByText("Linux")).toBeInTheDocument();
+  });
 });

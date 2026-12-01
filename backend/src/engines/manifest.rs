@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::RwLock;
 
@@ -105,6 +105,7 @@ pub struct CatalogEngineView {
     pub default_grpc_port: Option<u16>,
     pub supported_on_current_platform: bool,
     pub supported_platforms: Vec<String>,
+    pub supported_targets: Vec<String>,
     pub versions: Vec<CatalogVersionView>,
 }
 
@@ -280,6 +281,16 @@ impl ManifestService {
         platforms
     }
 
+    fn collect_supported_targets(engine: &EngineCatalogEntry) -> Vec<String> {
+        let mut targets = BTreeSet::new();
+        for ver in &engine.versions {
+            for target in ver.targets.keys() {
+                targets.insert(target.clone());
+            }
+        }
+        targets.into_iter().collect()
+    }
+
     pub fn catalog_for_target(
         &self,
         target_triple: &str,
@@ -318,6 +329,7 @@ impl ManifestService {
 
             let supported_on_current_platform = !versions.is_empty();
             let supported_platforms = Self::collect_supported_platforms(engine);
+            let supported_targets = Self::collect_supported_targets(engine);
 
             out.push(CatalogEngineView {
                 engine_type: engine.engine_type.clone(),
@@ -333,6 +345,7 @@ impl ManifestService {
                 default_grpc_port: engine.default_grpc_port,
                 supported_on_current_platform,
                 supported_platforms,
+                supported_targets,
                 versions,
             });
         }
@@ -410,6 +423,26 @@ mod tests {
             .expect("os");
         assert!(es.install_notice.is_some());
         assert!(os.install_notice.is_some());
+        assert!(qdrant
+            .supported_targets
+            .contains(&"x86_64-pc-windows-msvc".to_string()));
+        assert!(qdrant
+            .supported_targets
+            .contains(&"aarch64-apple-darwin".to_string()));
+        assert!(qdrant
+            .supported_targets
+            .contains(&"x86_64-unknown-linux-gnu".to_string()));
+        assert!(es
+            .supported_targets
+            .contains(&"aarch64-apple-darwin".to_string()));
+        assert!(!es
+            .supported_targets
+            .contains(&"x86_64-apple-darwin".to_string()));
+        let sqlite_vec = catalog
+            .iter()
+            .find(|e| e.engine_type == "sqlite_vec")
+            .expect("sqlite_vec");
+        assert_eq!(sqlite_vec.supported_targets, vec!["universal".to_string()]);
 
         let bundled: EngineManifest =
             serde_json::from_str(BUNDLED_MANIFEST_JSON).expect("parse bundled manifest");
@@ -552,5 +585,9 @@ mod tests {
         assert!(!mac_catalog[0].supported_on_current_platform);
         assert!(mac_catalog[0].versions.is_empty());
         assert_eq!(mac_catalog[0].supported_platforms, vec!["Windows".to_string()]);
+        assert_eq!(
+            mac_catalog[0].supported_targets,
+            vec!["x86_64-pc-windows-msvc".to_string()]
+        );
     }
 }
