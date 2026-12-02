@@ -594,7 +594,7 @@ export function ServicesDashboard({
         }}
         icon={<Trash2 className="h-4 w-4 shrink-0 text-[var(--status-error)]" />}
         title="Delete Instance"
-        description="Remove this local vector database instance from EmbedBay."
+        description="Remove this local vector database instance from Emvect."
         maxWidthClass="w-[480px]"
       >
         {deleteTarget &&

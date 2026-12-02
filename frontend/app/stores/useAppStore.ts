@@ -8,11 +8,35 @@ import type {
   WorkspacePreferences,
 } from "@/types/system";
 
-const THEME_STORAGE_KEY = "embedbay-theme";
-const PREFS_STORAGE_KEY = "embedbay-preferences";
-const ONBOARDING_STORAGE_KEY = "embedbay-onboarding-completed";
-const SIDEBAR_OPEN_STORAGE_KEY = "embedbay-sidebar-open";
-const SIDEBAR_WIDTH_STORAGE_KEY = "embedbay-sidebar-width";
+const THEME_STORAGE_KEY = "emvect-theme";
+const LEGACY_THEME_STORAGE_KEY = "embedbay-theme";
+const PREFS_STORAGE_KEY = "emvect-preferences";
+const LEGACY_PREFS_STORAGE_KEY = "embedbay-preferences";
+const ONBOARDING_STORAGE_KEY = "emvect-onboarding-completed";
+const LEGACY_ONBOARDING_STORAGE_KEY = "embedbay-onboarding-completed";
+const SIDEBAR_OPEN_STORAGE_KEY = "emvect-sidebar-open";
+const LEGACY_SIDEBAR_OPEN_STORAGE_KEY = "embedbay-sidebar-open";
+const SIDEBAR_WIDTH_STORAGE_KEY = "emvect-sidebar-width";
+const LEGACY_SIDEBAR_WIDTH_STORAGE_KEY = "embedbay-sidebar-width";
+
+export function readMigratedStorageItem(
+  newKey: string,
+  legacyKey: string,
+): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const current = window.localStorage.getItem(newKey);
+    if (current !== null) return current;
+    const legacy = window.localStorage.getItem(legacyKey);
+    if (legacy !== null) {
+      window.localStorage.setItem(newKey, legacy);
+      return legacy;
+    }
+  } catch {
+    // Ignore storage errors in restricted contexts
+  }
+  return null;
+}
 
 export const DEFAULT_SIDEBAR_WIDTH = 192;
 export const MIN_SIDEBAR_WIDTH = 160;
@@ -27,27 +51,25 @@ export function clampSidebarWidth(width: number): number {
 
 function readInitialSidebarOpen(): boolean {
   if (typeof window === "undefined") return true;
-  try {
-    const stored = window.localStorage.getItem(SIDEBAR_OPEN_STORAGE_KEY);
-    if (stored === "false") return false;
-  } catch {
-    // Ignore storage read errors
-  }
+  const stored = readMigratedStorageItem(
+    SIDEBAR_OPEN_STORAGE_KEY,
+    LEGACY_SIDEBAR_OPEN_STORAGE_KEY,
+  );
+  if (stored === "false") return false;
   return true;
 }
 
 function readInitialSidebarWidth(): number {
   if (typeof window === "undefined") return DEFAULT_SIDEBAR_WIDTH;
-  try {
-    const stored = window.localStorage.getItem(SIDEBAR_WIDTH_STORAGE_KEY);
-    if (stored !== null) {
-      const parsed = Number(stored);
-      if (Number.isFinite(parsed)) {
-        return clampSidebarWidth(parsed);
-      }
+  const stored = readMigratedStorageItem(
+    SIDEBAR_WIDTH_STORAGE_KEY,
+    LEGACY_SIDEBAR_WIDTH_STORAGE_KEY,
+  );
+  if (stored !== null) {
+    const parsed = Number(stored);
+    if (Number.isFinite(parsed)) {
+      return clampSidebarWidth(parsed);
     }
-  } catch {
-    // Ignore storage read errors
   }
   return DEFAULT_SIDEBAR_WIDTH;
 }
@@ -62,24 +84,24 @@ export const DEFAULT_WORKSPACE_PREFERENCES: WorkspacePreferences = {
 
 function readInitialTheme(): ThemeMode {
   if (typeof window === "undefined") return "system";
-  try {
-    const stored = window.localStorage.getItem(THEME_STORAGE_KEY);
-    if (stored === "light" || stored === "dark" || stored === "system") {
-      return stored;
-    }
-  } catch {
-    // Ignore storage read errors in restricted contexts
+  const stored = readMigratedStorageItem(
+    THEME_STORAGE_KEY,
+    LEGACY_THEME_STORAGE_KEY,
+  );
+  if (stored === "light" || stored === "dark" || stored === "system") {
+    return stored;
   }
   return "system";
 }
 
 function readInitialOnboardingCompleted(): boolean {
   if (typeof window === "undefined") return true;
-  try {
-    return window.localStorage.getItem(ONBOARDING_STORAGE_KEY) === "true";
-  } catch {
-    return false;
-  }
+  return (
+    readMigratedStorageItem(
+      ONBOARDING_STORAGE_KEY,
+      LEGACY_ONBOARDING_STORAGE_KEY,
+    ) === "true"
+  );
 }
 
 function getSystemResolvedTheme(): ResolvedTheme {
@@ -104,7 +126,10 @@ export function applyThemeToDom(resolved: ResolvedTheme): void {
 function readInitialPreferences(): WorkspacePreferences {
   if (typeof window === "undefined") return DEFAULT_WORKSPACE_PREFERENCES;
   try {
-    const raw = window.localStorage.getItem(PREFS_STORAGE_KEY);
+    const raw = readMigratedStorageItem(
+      PREFS_STORAGE_KEY,
+      LEGACY_PREFS_STORAGE_KEY,
+    );
     if (!raw) return DEFAULT_WORKSPACE_PREFERENCES;
     const parsed = JSON.parse(raw) as Partial<WorkspacePreferences>;
     return {

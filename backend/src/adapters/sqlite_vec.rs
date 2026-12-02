@@ -177,9 +177,31 @@ impl SqliteVecAdapter {
     fn open_conn(&self) -> Result<Connection, AdapterError> {
         ensure_sqlite_vec_registered();
         let conn = Connection::open(&self.db_path).map_err(|e| AdapterError::Api(e.to_string()))?;
+        let has_legacy: bool = conn
+            .query_row(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='_embedbay_collections'",
+                [],
+                |r| r.get::<_, i64>(0),
+            )
+            .unwrap_or(0)
+            > 0;
+        let has_new: bool = conn
+            .query_row(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='_emvect_collections'",
+                [],
+                |r| r.get::<_, i64>(0),
+            )
+            .unwrap_or(0)
+            > 0;
+        if has_legacy && !has_new {
+            let _ = conn.execute(
+                "ALTER TABLE _embedbay_collections RENAME TO _emvect_collections",
+                [],
+            );
+        }
         conn.execute_batch(
             "PRAGMA journal_mode = WAL;
-             CREATE TABLE IF NOT EXISTS _embedbay_collections (
+             CREATE TABLE IF NOT EXISTS _emvect_collections (
                  name TEXT PRIMARY KEY,
                  dimensions INTEGER NOT NULL,
                  distance_metric TEXT NOT NULL
@@ -236,7 +258,7 @@ impl VectorDbAdapter for SqliteVecAdapter {
     async fn list_collections(&self) -> Result<Vec<CollectionSummary>, AdapterError> {
         self.with_db(|conn, _| {
             let mut stmt = conn
-                .prepare("SELECT name, dimensions, distance_metric FROM _embedbay_collections ORDER BY name")
+                .prepare("SELECT name, dimensions, distance_metric FROM _emvect_collections ORDER BY name")
                 .map_err(|e| AdapterError::Api(e.to_string()))?;
             let rows = stmt
                 .query_map([], |row| {
@@ -276,7 +298,7 @@ impl VectorDbAdapter for SqliteVecAdapter {
         self.with_db(move |conn, db_path| {
             let meta: Option<(i64, String)> = conn
                 .query_row(
-                    "SELECT dimensions, distance_metric FROM _embedbay_collections WHERE name = ?1",
+                    "SELECT dimensions, distance_metric FROM _emvect_collections WHERE name = ?1",
                     [&name],
                     |r| Ok((r.get(0)?, r.get(1)?)),
                 )
@@ -349,7 +371,7 @@ impl VectorDbAdapter for SqliteVecAdapter {
         self.with_db(move |conn, _| {
             let exists: Option<String> = conn
                 .query_row(
-                    "SELECT name FROM _embedbay_collections WHERE name = ?1",
+                    "SELECT name FROM _emvect_collections WHERE name = ?1",
                     [&name],
                     |r| r.get(0),
                 )
@@ -377,7 +399,7 @@ impl VectorDbAdapter for SqliteVecAdapter {
             .map_err(|e| AdapterError::Api(e.to_string()))?;
 
             conn.execute(
-                "INSERT INTO _embedbay_collections (name, dimensions, distance_metric) VALUES (?1, ?2, ?3)",
+                "INSERT INTO _emvect_collections (name, dimensions, distance_metric) VALUES (?1, ?2, ?3)",
                 params![name, dims as i64, metric],
             )
             .map_err(|e| AdapterError::Api(e.to_string()))?;
@@ -395,7 +417,7 @@ impl VectorDbAdapter for SqliteVecAdapter {
                 name = name
             ))
             .map_err(|e| AdapterError::Api(e.to_string()))?;
-            conn.execute("DELETE FROM _embedbay_collections WHERE name = ?1", [&name])
+            conn.execute("DELETE FROM _emvect_collections WHERE name = ?1", [&name])
                 .map_err(|e| AdapterError::Api(e.to_string()))?;
             Ok(())
         })
@@ -493,7 +515,7 @@ impl VectorDbAdapter for SqliteVecAdapter {
         self.with_db(move |conn, _| {
             let expected_dims: usize = conn
                 .query_row(
-                    "SELECT dimensions FROM _embedbay_collections WHERE name = ?1",
+                    "SELECT dimensions FROM _emvect_collections WHERE name = ?1",
                     [&name],
                     |r| r.get::<_, i64>(0),
                 )
@@ -608,7 +630,7 @@ impl VectorDbAdapter for SqliteVecAdapter {
             .with_db(move |conn, _| {
                 let metric: String = conn
                     .query_row(
-                        "SELECT distance_metric FROM _embedbay_collections WHERE name = ?1",
+                        "SELECT distance_metric FROM _emvect_collections WHERE name = ?1",
                         [&name],
                         |r| r.get(0),
                     )

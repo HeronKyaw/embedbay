@@ -1,0 +1,182 @@
+name: Release Emvect (Windows, macOS & Linux)
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+
+jobs:
+  prepare-release-notes:
+    name: Prepare Release Notes
+    runs-on: ubuntu-22.04
+    outputs:
+      body: ${{ steps.notes.outputs.body }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Extract CHANGELOG section
+        id: notes
+        shell: bash
+        run: |
+          node - <<'EOF_NODE'
+          const fs = require("fs");
+          const { execSync } = require("child_process");
+
+          const version = require("./backend/tauri.conf.json").version;
+          let section = "";
+
+          if (fs.existsSync("CHANGELOG.md")) {
+            const lines = fs.readFileSync("CHANGELOG.md", "utf8").replace(/\r\n/g, "\n").split("\n");
+            const escaped = version.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            const headerRe = new RegExp(`^##\\s+v?${escaped}(\\s|$)`);
+            let inSec = false;
+            const out = [];
+            for (const line of lines) {
+              if (!inSec) {
+                if (headerRe.test(line)) inSec = true;
+              } else if (/^##\s+/.test(line)) {
+                break;
+              } else {
+                out.push(line);
+              }
+            }
+            section = out.join("\n").trim();
+          }
+
+          if (!section) {
+            let prevTag = "";
+            try {
+              prevTag = execSync("git describe --tags --abbrev=0 HEAD^", { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+            } catch {}
+            const logCmd = prevTag
+              ? `git log ${prevTag}..HEAD --pretty=format:"- %s" --no-merges`
+              : `git log -n 10 --pretty=format:"- %s" --no-merges`;
+            const commits = execSync(logCmd, { encoding: "utf8" }).trim();
+            section = `### Changes\n${commits}`;
+          }
+
+          const isPrerelease = version.includes("-");
+          const windowsDownload = isPrerelease
+            ? `- **Windows (\`x64\`):** \`Emvect_${version}_x64-setup.exe\` (NSIS, recommended per-user)`
+            : `- **Windows (\`x64\`):** \`Emvect_${version}_x64-setup.exe\` (NSIS, recommended per-user) or \`Emvect_${version}_x64_en-US.msi\` (WiX)`;
+          const footer = [
+            "---",
+            "### Downloads",
+            windowsDownload,
+            `- **macOS (Apple Silicon & Intel):** \`Emvect_${version}_aarch64.dmg\` (Apple Silicon) or \`Emvect_${version}_x64.dmg\` (Intel). Unsigned community build — after dragging to \`/Applications\`, run \`xattr -cr /Applications/Emvect.app\` once before first launch.`,
+            `- **Linux (\`x64\`):** \`Emvect_${version}_amd64.AppImage\` (universal — Fedora, Ubuntu, Arch, openSUSE), \`Emvect-${version}-1.x86_64.rpm\` (Fedora/RHEL), or \`Emvect_${version}_amd64.deb\` (Ubuntu/Debian).`,
+            "",
+            "In-app updates are Ed25519-verified; see [CODE_SIGNING_POLICY.md](https://github.com/HeronKyaw/emvect/blob/main/CODE_SIGNING_POLICY.md).",
+          ].join("\n");
+
+          const body = `${section}\n\n${footer}\n`;
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, `body<<EOF_RELEASE_NOTES\n${body}EOF_RELEASE_NOTES\n`);
+          EOF_NODE
+
+  release:
+    name: Build & Publish (${{ matrix.label }})
+    needs: prepare-release-notes
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: Windows x64
+            os: windows-latest
+            rust_target: x86_64-pc-windows-msvc
+            tauri_args: "--bundles nsis,msi"
+            prerelease_tauri_args: "--bundles nsis"
+            run_frontend_tests: true
+          - label: macOS Apple Silicon (aarch64)
+            os: macos-latest
+            rust_target: aarch64-apple-darwin
+            tauri_args: "--target aarch64-apple-darwin --bundles dmg,app"
+            run_frontend_tests: false
+          - label: macOS Intel (x64)
+            os: macos-latest
+            rust_target: x86_64-apple-darwin
+            tauri_args: "--target x86_64-apple-darwin --bundles dmg,app"
+            run_frontend_tests: false
+          - label: Linux x64 (AppImage, RPM, DEB)
+            os: ubuntu-22.04
+            rust_target: x86_64-unknown-linux-gnu
+            tauri_args: "--bundles appimage,deb,rpm"
+            run_frontend_tests: false
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Linux Tauri & packaging dependencies
+        if: matrix.os == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            libsecret-1-dev \
+            libdbus-1-dev \
+            pkg-config \
+            patchelf \
+            rpm
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: |
+            package-lock.json
+            frontend/package-lock.json
+
+      - name: Install Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust_target }}
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: backend
+          key: ${{ matrix.rust_target }}
+
+      - name: Install workspace Tauri CLI
+        run: npm ci
+
+      - name: Install frontend dependencies
+        run: npm --prefix frontend ci
+
+      - name: Run Rust backend tests
+        if: matrix.rust_target != 'x86_64-apple-darwin'
+        run: cargo test --manifest-path backend/Cargo.toml
+
+      - name: Run frontend UI & IPC tests
+        if: matrix.run_frontend_tests
+        run: npm --prefix frontend test
+
+      - name: Build frontend assets
+        run: npm --prefix frontend run build
+
+      - name: Build & Bundle via tauri-action
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          projectPath: backend
+          args: ${{ contains(github.ref_name, '-') && matrix.prerelease_tauri_args || matrix.tauri_args }}
+          tagName: v__VERSION__
+          releaseName: "Emvect v__VERSION__"
+          releaseBody: ${{ needs.prepare-release-notes.outputs.body }}
+          releaseDraft: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          includeUpdaterJson: true

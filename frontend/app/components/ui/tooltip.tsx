@@ -52,20 +52,35 @@ export function TooltipTrigger({
 export function TooltipContent({
   children,
   side = "right",
+  align = "center",
   className,
 }: {
   children: React.ReactNode;
   side?: "right" | "bottom" | "top" | "left";
+  align?: "center" | "start" | "end";
   className?: string;
 }) {
   const ctx = React.useContext(TooltipContext);
   if (!ctx?.open) return null;
 
+  const horizontalAlign =
+    align === "start"
+      ? "left-0"
+      : align === "end"
+        ? "right-0"
+        : "left-1/2 -translate-x-1/2";
+  const verticalAlign =
+    align === "start"
+      ? "top-0"
+      : align === "end"
+        ? "bottom-0"
+        : "top-1/2 -translate-y-1/2";
+
   const sideClasses: Record<"right" | "bottom" | "top" | "left", string> = {
-    right: "left-full top-1/2 ml-2 -translate-y-1/2",
-    left: "right-full top-1/2 mr-2 -translate-y-1/2",
-    top: "bottom-full left-1/2 mb-2 -translate-x-1/2",
-    bottom: "top-full left-1/2 mt-2 -translate-x-1/2",
+    right: `left-full ml-2 ${verticalAlign}`,
+    left: `right-full mr-2 ${verticalAlign}`,
+    top: `bottom-full mb-2 ${horizontalAlign}`,
+    bottom: `top-full mt-2 ${horizontalAlign}`,
   };
 
   return (

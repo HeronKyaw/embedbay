@@ -83,6 +83,27 @@ pub fn keyring_backend_name() -> &'static str {
     "Windows Credential Manager"
 }
 
+/// Checks if a legacy `EmbedBay` autostart entry exists in `HKCU\...\Run`.
+/// If found, removes the stale entry and returns `true` so the caller can
+/// register `Emvect` autostart instead.
+pub fn migrate_legacy_autostart_registry() -> bool {
+    const RUN_KEY: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
+    let mut query = std::process::Command::new("reg");
+    query.args(["query", RUN_KEY, "/v", "EmbedBay"]);
+    configure_std_command(&mut query);
+    let Ok(out) = query.output() else {
+        return false;
+    };
+    if !out.status.success() {
+        return false;
+    }
+    let mut del = std::process::Command::new("reg");
+    del.args(["delete", RUN_KEY, "/v", "EmbedBay", "/f"]);
+    configure_std_command(&mut del);
+    let _ = del.output();
+    true
+}
+
 pub fn show_clickable_notification<F>(
     app_id: &str,
     title: &str,

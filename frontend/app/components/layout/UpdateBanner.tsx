@@ -57,8 +57,8 @@ export function UpdateBanner() {
         <Sparkles className="h-3.5 w-3.5 shrink-0 text-[var(--status-running)]" />
         <span className="shrink-0 font-semibold text-[var(--text-primary)]">
           {isReady
-            ? `EmbedBay v${availableUpdate.version} is ready to install`
-            : `EmbedBay v${availableUpdate.version} is available`}
+            ? `Emvect v${availableUpdate.version} is ready to install`
+            : `Emvect v${availableUpdate.version} is available`}
         </span>
         {summary && (
           <span className="hidden md:inline min-w-0 truncate text-[11px] text-[var(--text-secondary)]">
@@ -87,7 +87,7 @@ export function UpdateBanner() {
               void installDownloadedUpdate();
             } else {
               toast.info(
-                `Downloading EmbedBay v${availableUpdate.version}...`,
+                `Downloading Emvect v${availableUpdate.version}...`,
                 "Track progress in the bottom Status Bar.",
               );
               void downloadUpdate();

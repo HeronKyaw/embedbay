@@ -265,7 +265,7 @@ pub fn http_client_for_url(url: &str, timeout_secs: u64) -> Result<reqwest::Clie
         || lower.contains("://localhost")
         || lower.contains("://[::1]");
     let mut builder = reqwest::Client::builder()
-        .user_agent("EmbedBay/0.1")
+        .user_agent("Emvect/0.2")
         .connect_timeout(Duration::from_secs(timeout_secs.min(8)))
         .timeout(Duration::from_secs(timeout_secs));
     if is_loopback {
@@ -599,8 +599,12 @@ pub async fn resolve_adapter(
                         .and_then(|v| v.as_str())
                         .filter(|s| !s.trim().is_empty())
                         .unwrap_or("root");
+                    let namespace = cfg
+                        .get("namespace")
+                        .and_then(|v| v.as_str())
+                        .filter(|s| !s.trim().is_empty());
                     Ok(Box::new(surrealdb::SurrealDbAdapter::from_local(
-                        base_url, user, pass,
+                        base_url, user, pass, namespace,
                     )?))
                 }
                 "sqlite_vec" => Ok(Box::new(sqlite_vec::SqliteVecAdapter::new(
@@ -611,9 +615,17 @@ pub async fn resolve_adapter(
                     "none".to_string(),
                     None,
                 )?)),
-                "mariadb" => Ok(Box::new(mariadb::MariaDbAdapter::from_local(
-                    host, inst.port,
-                )?)),
+                "mariadb" => {
+                    let cfg = serde_json::from_str::<serde_json::Value>(&inst.config_json)
+                        .unwrap_or(serde_json::Value::Null);
+                    let database = cfg
+                        .get("database")
+                        .and_then(|v| v.as_str())
+                        .filter(|s| !s.trim().is_empty());
+                    Ok(Box::new(mariadb::MariaDbAdapter::from_local(
+                        host, inst.port, database,
+                    )?))
+                }
                 "duckdb" => {
                     let installed = db
                         .find_installed_engine_by_version(&inst.engine_type, &inst.engine_version)
@@ -634,6 +646,33 @@ pub async fn resolve_adapter(
                     Ok(Box::new(duckdb::DuckDbAdapter::new(
                         std::path::PathBuf::from(&inst.data_dir),
                         cli_bin,
+                    )?))
+                }
+                "weaviate" => {
+                    let api_key = serde_json::from_str::<serde_json::Value>(&inst.config_json)
+                        .ok()
+                        .and_then(|v| {
+                            v.get("api_key")
+                                .and_then(|k| k.as_str())
+                                .map(str::trim)
+                                .filter(|s| !s.is_empty())
+                                .map(ToString::to_string)
+                        });
+                    Ok(Box::new(weaviate::WeaviateAdapter::new(base_url, api_key)?))
+                }
+                "redis_stack" => {
+                    let password = serde_json::from_str::<serde_json::Value>(&inst.config_json)
+                        .ok()
+                        .and_then(|v| {
+                            v.get("password")
+                                .and_then(|k| k.as_str())
+                                .map(str::trim)
+                                .filter(|s| !s.is_empty())
+                                .map(ToString::to_string)
+                        });
+                    Ok(Box::new(redis_stack::RedisStackAdapter::new(
+                        format!("redis://{}:{}", host, inst.port),
+                        password,
                     )?))
                 }
                 other => Err(AdapterError::UnsupportedEngine(other.to_string())),

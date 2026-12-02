@@ -1,15 +1,15 @@
 ---
 name: qa-tester
 description: >-
-  Autonomous QA Engineer workflow for EmbedBay. Runs backend Rust tests,
+  Autonomous QA Engineer workflow for Emvect. Runs backend Rust tests,
   frontend Vitest + mockIPC UI tests, IPC contract verification, live browser
   visual QA across all menus/modals, and Windows release artifact checks, then
   outputs a structured QA Report.
 ---
 
-# EmbedBay QA Tester Agent
+# Emvect QA Tester Agent
 
-Use this skill whenever asked to test EmbedBay thoroughly across every menu, modal, and backend function (for example before or after a release).
+Use this skill whenever asked to test Emvect thoroughly across every menu, modal, and backend function (for example before or after a release).
 
 ## 1. Automated Verification Suite
 
@@ -25,7 +25,7 @@ npm --prefix frontend test
 # 3. Frontend TypeScript + Vite production bundle check
 npm --prefix frontend run build
 
-# 4. Real Windows desktop E2E suite (tauri-driver + msedgedriver + webdriverio on embedbay.exe)
+# 4. Real Windows desktop E2E suite (tauri-driver + msedgedriver + webdriverio on emvect.exe)
 # Requires building debug exe first: Push-Location backend; ..\node_modules\.bin\tauri.cmd build --debug --no-bundle; Pop-Location
 npm run e2e
 
@@ -56,9 +56,9 @@ To visually inspect every menu, modal, and theme in a real browser:
 
 Always include these items in the final QA Report when testing a release build on Windows:
 - **Real Engine Binaries**: Download & start at least one native daemon (`Qdrant` or `Chroma`), one embedded engine (`SQLite + sqlite-vec` or `LanceDB`), and one SQL portable engine (`PostgreSQL + pgvector`). Confirm zero console window flashes (`CREATE_NO_WINDOW`).
-- **Windows Credential Manager**: Verify remote connection & embedding API keys are stored under `com.embedbay.app` and absent from `app.db`.
-- **System Tray & Single Instance**: Enable *Minimize to System Tray*, close window, verify WebView2 exits while `embedbay.exe` + DBs stay running; test *Open EmbedBay*, *Stop Idle Services*, *Stop All Running Services*, *Quit EmbedBay*.
-- **NSIS & MSI Installers**: Run per-user NSIS install, verify Autostart registry key (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run` -> `EmbedBay --minimized`), silent MSI install (`/qn`), and uninstall keep-data prompt.
+- **Windows Credential Manager**: Verify remote connection & embedding API keys are stored under `com.emvect.app` and absent from `app.db`.
+- **System Tray & Single Instance**: Enable *Minimize to System Tray*, close window, verify WebView2 exits while `emvect.exe` + DBs stay running; test *Open Emvect*, *Stop Idle Services*, *Stop All Running Services*, *Quit Emvect*.
+- **NSIS & MSI Installers**: Run per-user NSIS install, verify Autostart registry key (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run` -> `Emvect --minimized`), silent MSI install (`/qn`), and uninstall keep-data prompt.
 
 ## 4. QA Report Format
 

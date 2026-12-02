@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-26T11:00:00Z",
+  "updated_at": "2026-12-01T09:45:00Z",
   "engines": [
     {
       "engine_type": "qdrant",
@@ -25,6 +25,30 @@
               "size_bytes": 32545356,
               "archive_type": "zip",
               "binary_rel_path": "qdrant.exe",
+              "extra_archives": []
+            },
+            "aarch64-apple-darwin": {
+              "url": "https://github.com/qdrant/qdrant/releases/download/v1.20.2/qdrant-aarch64-apple-darwin.tar.gz",
+              "sha256": "385b244e6283968b2be926358541b5bc19b9ada7ea9586e900684388bc912d5f",
+              "size_bytes": 29867039,
+              "archive_type": "tar_gz",
+              "binary_rel_path": "qdrant",
+              "extra_archives": []
+            },
+            "x86_64-apple-darwin": {
+              "url": "https://github.com/qdrant/qdrant/releases/download/v1.20.2/qdrant-x86_64-apple-darwin.tar.gz",
+              "sha256": "73a6538ccccb892ec2c6fa3431faf1e73fba7eb2179079adbd0c65ae4c55bf6a",
+              "size_bytes": 33543107,
+              "archive_type": "tar_gz",
+              "binary_rel_path": "qdrant",
+              "extra_archives": []
+            },
+            "x86_64-unknown-linux-gnu": {
+              "url": "https://github.com/qdrant/qdrant/releases/download/v1.20.2/qdrant-x86_64-unknown-linux-gnu.tar.gz",
+              "sha256": "c5c2a4b32ab75b4f8725d068e5b352acabf4bc3ea965b18857504c9a2c1422ee",
+              "size_bytes": 35425601,
+              "archive_type": "tar_gz",
+              "binary_rel_path": "qdrant",
               "extra_archives": []
             }
           }
@@ -68,6 +92,30 @@
               "size_bytes": 55364096,
               "archive_type": "binary",
               "binary_rel_path": "chroma.exe",
+              "extra_archives": []
+            },
+            "aarch64-apple-darwin": {
+              "url": "https://github.com/chroma-core/chroma/releases/download/cli-1.4.4/chroma-macos-arm64",
+              "sha256": "3daa51a58f3792092e53b1a2ab574478665d07868fbd6cd6730a60a1794663e5",
+              "size_bytes": 60527064,
+              "archive_type": "binary",
+              "binary_rel_path": "chroma",
+              "extra_archives": []
+            },
+            "x86_64-apple-darwin": {
+              "url": "https://github.com/chroma-core/chroma/releases/download/cli-1.4.4/chroma-macos-intel",
+              "sha256": "cdd321ef684e6b86226faae4023c7b07a68ec1363460cecf9ac3ce5a843cff57",
+              "size_bytes": 63304056,
+              "archive_type": "binary",
+              "binary_rel_path": "chroma",
+              "extra_archives": []
+            },
+            "x86_64-unknown-linux-gnu": {
+              "url": "https://github.com/chroma-core/chroma/releases/download/cli-1.4.4/chroma-linux",
+              "sha256": "807e8ed0ef9e37a00905bedaa58ca540df734b7cbc51497a67bc5ea3cbd58d5d",
+              "size_bytes": 535681216,
+              "archive_type": "binary",
+              "binary_rel_path": "chroma",
               "extra_archives": []
             }
           }
@@ -178,6 +226,30 @@
               "archive_type": "binary",
               "binary_rel_path": "meilisearch.exe",
               "extra_archives": []
+            },
+            "aarch64-apple-darwin": {
+              "url": "https://github.com/meilisearch/meilisearch/releases/download/v1.58.0/meilisearch-macos-apple-silicon",
+              "sha256": "9b700b556f33932d8960569e867e137eb4cbc657dd6ac0e0f59578d3cdb54bf4",
+              "size_bytes": 348725616,
+              "archive_type": "binary",
+              "binary_rel_path": "meilisearch",
+              "extra_archives": []
+            },
+            "x86_64-apple-darwin": {
+              "url": "https://github.com/meilisearch/meilisearch/releases/download/v1.58.0/meilisearch-macos-amd64",
+              "sha256": "4e6bace7db2162a96e742bce672b26072329b7673a2f13600ec4d1e3f811d1b3",
+              "size_bytes": 351410408,
+              "archive_type": "binary",
+              "binary_rel_path": "meilisearch",
+              "extra_archives": []
+            },
+            "x86_64-unknown-linux-gnu": {
+              "url": "https://github.com/meilisearch/meilisearch/releases/download/v1.58.0/meilisearch-linux-amd64",
+              "sha256": "5e217e1694450455dc557c3719a00472e567957e4fbc3bd82de2762ded2155b7",
+              "size_bytes": 357489568,
+              "archive_type": "binary",
+              "binary_rel_path": "meilisearch",
+              "extra_archives": []
             }
           }
         }
@@ -206,6 +278,30 @@
               "size_bytes": 286978048,
               "archive_type": "binary",
               "binary_rel_path": "surreal.exe",
+              "extra_archives": []
+            },
+            "aarch64-apple-darwin": {
+              "url": "https://github.com/surrealdb/surrealdb/releases/download/v4.0.1/surreal-v4.0.1.darwin-arm64.tgz",
+              "sha256": "82ef9da958ccccbf13a7d8574208dbeec2ebf4f8732a510246c8d73ef6e3947d",
+              "size_bytes": 79726340,
+              "archive_type": "tar_gz",
+              "binary_rel_path": "surreal",
+              "extra_archives": []
+            },
+            "x86_64-apple-darwin": {
+              "url": "https://github.com/surrealdb/surrealdb/releases/download/v4.0.1/surreal-v4.0.1.darwin-amd64.tgz",
+              "sha256": "3659503199db7586216742ab1474d0d7202ed5a1e99eff1a7f619580f766397a",
+              "size_bytes": 90539833,
+              "archive_type": "tar_gz",
+              "binary_rel_path": "surreal",
+              "extra_archives": []
+            },
+            "x86_64-unknown-linux-gnu": {
+              "url": "https://github.com/surrealdb/surrealdb/releases/download/v4.0.1/surreal-v4.0.1.linux-amd64.tgz",
+              "sha256": "9d9d26313bf3f1aeffd066def9493932c79053fc9bca8f1b39f83d511f65577d",
+              "size_bytes": 88793430,
+              "archive_type": "tar_gz",
+              "binary_rel_path": "surreal",
               "extra_archives": []
             }
           }
@@ -265,6 +361,22 @@
               "archive_type": "zip",
               "binary_rel_path": "bin/elasticsearch.bat",
               "extra_archives": []
+            },
+            "aarch64-apple-darwin": {
+              "url": "https://artifacts.elastic.co/downloads/elasticsearch/elasticsearch-9.5.7-darwin-aarch64.tar.gz",
+              "sha256": "26e0a15054de860a45f351c7fc85d97f6a130d1ef05a464fd7738d82ee5b60c2",
+              "size_bytes": 665339853,
+              "archive_type": "tar_gz",
+              "binary_rel_path": "bin/elasticsearch",
+              "extra_archives": []
+            },
+            "x86_64-unknown-linux-gnu": {
+              "url": "https://artifacts.elastic.co/downloads/elasticsearch/elasticsearch-9.5.7-linux-x86_64.tar.gz",
+              "sha256": "15d72edc079f0aa53a2e52db1ee8ad5e03a3b5369abe443e402dae8799decdf7",
+              "size_bytes": 839861070,
+              "archive_type": "tar_gz",
+              "binary_rel_path": "bin/elasticsearch",
+              "extra_archives": []
             }
           }
         }
@@ -293,6 +405,14 @@
               "size_bytes": 1050573848,
               "archive_type": "zip",
               "binary_rel_path": "bin/opensearch.bat",
+              "extra_archives": []
+            },
+            "x86_64-unknown-linux-gnu": {
+              "url": "https://artifacts.opensearch.org/releases/bundle/opensearch/3.10.1/opensearch-3.10.1-linux-x64.tar.gz",
+              "sha256": "7f4d4fa764661b9095b39afaf00249cf7de7b4e4fabe38f984e94be93af78348",
+              "size_bytes": 1096521534,
+              "archive_type": "tar_gz",
+              "binary_rel_path": "bin/opensearch",
               "extra_archives": []
             }
           }
@@ -323,6 +443,14 @@
               "archive_type": "zip",
               "binary_rel_path": "bin/mariadbd.exe",
               "extra_archives": []
+            },
+            "x86_64-unknown-linux-gnu": {
+              "url": "https://downloads.mariadb.org/rest-api/mariadb/11.8.10/mariadb-11.8.10-linux-systemd-x86_64.tar.gz",
+              "sha256": "15ca40274597af84fa8f89f8248b37740c5a712c003df80b4c7b32a4486e2027",
+              "size_bytes": 413068258,
+              "archive_type": "tar_gz",
+              "binary_rel_path": "bin/mariadbd",
+              "extra_archives": []
             }
           }
         }
@@ -331,7 +459,7 @@
     {
       "engine_type": "duckdb",
       "display_name": "DuckDB + vss",
-      "description": "On-demand zero-daemon analytical vector engine using official duckdb.exe CLI (0 MB idle RAM, real .duckdb files).",
+      "description": "On-demand zero-daemon analytical vector engine using the official DuckDB CLI (0 MB idle RAM, real .duckdb files).",
       "tier": 1,
       "embedded": true,
       "runtime_kind": "embedded",
@@ -351,6 +479,120 @@
               "size_bytes": 19890817,
               "archive_type": "zip",
               "binary_rel_path": "duckdb.exe",
+              "extra_archives": []
+            },
+            "aarch64-apple-darwin": {
+              "url": "https://github.com/duckdb/duckdb/releases/download/v2.0.1/duckdb-cli-osx-arm64.tar.gz",
+              "sha256": "7809dc1ea9215db53f76bdd539e38186c2310b6a3b5800581bf65876048556aa",
+              "size_bytes": 19349951,
+              "archive_type": "tar_gz",
+              "binary_rel_path": "duckdb",
+              "extra_archives": []
+            },
+            "x86_64-apple-darwin": {
+              "url": "https://github.com/duckdb/duckdb/releases/download/v2.0.1/duckdb-cli-osx-amd64.tar.gz",
+              "sha256": "f63131b6e1e69ded1a55e0b96f2f1d77658e4cf5b666346487c927820a4d53c5",
+              "size_bytes": 21684907,
+              "archive_type": "tar_gz",
+              "binary_rel_path": "duckdb",
+              "extra_archives": []
+            },
+            "x86_64-unknown-linux-gnu": {
+              "url": "https://github.com/duckdb/duckdb/releases/download/v2.0.1/duckdb-cli-linux-amd64.tar.gz",
+              "sha256": "b676268be4d39e4e41a904442c9796c9914e645cc085c7505f048f2c992b5eca",
+              "size_bytes": 24797496,
+              "archive_type": "tar_gz",
+              "binary_rel_path": "duckdb",
+              "extra_archives": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "engine_type": "weaviate",
+      "display_name": "Weaviate",
+      "description": "Cloud-native open-source vector & hybrid search database written in Go with GraphQL, REST, and gRPC APIs.",
+      "tier": 1,
+      "embedded": false,
+      "runtime_kind": "native",
+      "ram_hint": "~150–400 MB",
+      "category": "hybrid_search",
+      "install_notice": null,
+      "default_port": 8080,
+      "default_grpc_port": 50051,
+      "versions": [
+        {
+          "version": "1.41.0",
+          "recommended": true,
+          "targets": {
+            "aarch64-apple-darwin": {
+              "url": "https://github.com/weaviate/weaviate/releases/download/v1.41.0/weaviate-v1.41.0-darwin-all.zip",
+              "sha256": "289ff05f1fe7ab891f61e8d0d406185736f7f8c26c1e20e9268ba4bb90d87f05",
+              "size_bytes": 172790434,
+              "archive_type": "zip",
+              "binary_rel_path": "weaviate",
+              "extra_archives": []
+            },
+            "x86_64-apple-darwin": {
+              "url": "https://github.com/weaviate/weaviate/releases/download/v1.41.0/weaviate-v1.41.0-darwin-all.zip",
+              "sha256": "289ff05f1fe7ab891f61e8d0d406185736f7f8c26c1e20e9268ba4bb90d87f05",
+              "size_bytes": 172790434,
+              "archive_type": "zip",
+              "binary_rel_path": "weaviate",
+              "extra_archives": []
+            },
+            "x86_64-unknown-linux-gnu": {
+              "url": "https://github.com/weaviate/weaviate/releases/download/v1.41.0/weaviate-v1.41.0-linux-amd64.tar.gz",
+              "sha256": "fcaed89f2b1434aee91fc1adc9cb9125135076af512b1de1a1c4fb6ff30cb836",
+              "size_bytes": 84991620,
+              "archive_type": "tar_gz",
+              "binary_rel_path": "weaviate",
+              "extra_archives": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "engine_type": "redis_stack",
+      "display_name": "Redis Stack",
+      "description": "In-memory multi-model database bundled with RediSearch HNSW/FLAT vector indexing and RedisJSON.",
+      "tier": 1,
+      "embedded": false,
+      "runtime_kind": "native",
+      "ram_hint": "~50–200 MB",
+      "category": "multimodel",
+      "install_notice": null,
+      "default_port": 6379,
+      "default_grpc_port": null,
+      "versions": [
+        {
+          "version": "7.4.0-v8",
+          "recommended": true,
+          "targets": {
+            "aarch64-apple-darwin": {
+              "url": "https://packages.redis.io/redis-stack/redis-stack-server-7.4.0-v8.sonoma.arm64.zip",
+              "sha256": "4b063a410120843f6e493fa52d433b17ad79b57adc751b9f8050aa81874f04da",
+              "size_bytes": 18814881,
+              "archive_type": "zip",
+              "binary_rel_path": "bin/redis-server",
+              "extra_archives": []
+            },
+            "x86_64-apple-darwin": {
+              "url": "https://packages.redis.io/redis-stack/redis-stack-server-7.4.0-v8.ventura.x86_64.zip",
+              "sha256": "7a1d6cfcfd80c6285e114c3169562a4a2fb0f2a2b70f2a65badf0ca689a4722d",
+              "size_bytes": 31671682,
+              "archive_type": "zip",
+              "binary_rel_path": "bin/redis-server",
+              "extra_archives": []
+            },
+            "x86_64-unknown-linux-gnu": {
+              "url": "https://packages.redis.io/redis-stack/redis-stack-server-7.4.0-v8.jammy.x86_64.tar.gz",
+              "sha256": "b333009ea673c8055e56496a95485ff1f4ba504dd2e1e1ee8687a831aef33715",
+              "size_bytes": 59063835,
+              "archive_type": "tar_gz",
+              "binary_rel_path": "bin/redis-server",
               "extra_archives": []
             }
           }

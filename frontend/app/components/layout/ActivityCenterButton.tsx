@@ -32,6 +32,7 @@ export function ActivityCenterButton({
   const catalog = useRuntimeStore((s) => s.catalog);
   const activeInstalls = useRuntimeStore((s) => s.activeInstalls);
   const uninstallingEngines = useRuntimeStore((s) => s.uninstallingEngines);
+  const cleaningUnused = useRuntimeStore((s) => s.cleaningUnused);
   const pauseInstall = useRuntimeStore((s) => s.pauseInstall);
   const resumeInstall = useRuntimeStore((s) => s.resumeInstall);
   const cancelInstall = useRuntimeStore((s) => s.cancelInstall);
@@ -67,10 +68,12 @@ export function ActivityCenterButton({
         appUpdatePhase === "installing"),
   );
 
+  const showGenericCleanup = cleaningUnused && uninstallingList.length === 0;
   const downloadsCount =
     activeInstallList.length + (hasAppUpdateDownload ? 1 : 0);
   const activitiesCount =
     uninstallingList.length +
+    (showGenericCleanup ? 1 : 0) +
     backgroundTasks.length +
     (activeTransferJob ? 1 : 0);
 
@@ -198,7 +201,7 @@ export function ActivityCenterButton({
                 No active downloads
               </div>
               <p className="mt-1 text-[11px] text-[var(--text-muted)]">
-                Engine binary downloads and EmbedBay app updates will appear here.
+                Engine binary downloads and Emvect app updates will appear here.
               </p>
             </div>
           ) : (
@@ -215,7 +218,7 @@ export function ActivityCenterButton({
                       }}
                       className="min-w-0 truncate text-left text-xs font-semibold text-[var(--text-primary)] hover:text-[var(--accent-primary)] cursor-pointer"
                     >
-                      EmbedBay v{appUpdate.version} (App Update)
+                      Emvect v{appUpdate.version} (App Update)
                     </button>
                     <span className="shrink-0 font-mono text-[10px] text-[var(--status-running)]">
                       {appUpdatePhase === "ready"
@@ -470,6 +473,27 @@ export function ActivityCenterButton({
                         Open Dialog
                       </Button>
                     )}
+                  </div>
+                </div>
+              )}
+
+              {/* Active Engine Cleanup (while scanning unused binaries) */}
+              {showGenericCleanup && (
+                <div className="space-y-1.5 rounded-lg border border-[var(--status-error)]/35 bg-[var(--bg-surface)] p-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-semibold text-[var(--text-primary)]">
+                      <Trash2 className="h-3 w-3 shrink-0 text-[var(--status-error)]" />
+                      <span className="truncate">
+                        Cleaning up unused engines
+                      </span>
+                    </span>
+                    <Loader2 className="h-3 w-3 shrink-0 animate-spin text-[var(--status-error)]" />
+                  </div>
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-canvas)]">
+                    <div className="h-full w-1/3 animate-pulse rounded-full bg-[var(--status-error)]" />
+                  </div>
+                  <div className="text-[10px] text-[var(--text-muted)]">
+                    Removing unused engine binaries from disk...
                   </div>
                 </div>
               )}

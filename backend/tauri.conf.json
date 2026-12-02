@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "EmbedBay",
-  "version": "0.1.4",
-  "identifier": "com.embedbay.app",
+  "productName": "Emvect",
+  "version": "0.2.0-beta.2",
+  "identifier": "com.emvect.app",
   "build": {
     "beforeDevCommand": "npm --prefix frontend run dev",
     "devUrl": "http://localhost:5173",
@@ -18,14 +18,29 @@
   "bundle": {
     "active": true,
     "createUpdaterArtifacts": true,
-    "targets": ["nsis", "msi"],
+    "targets": "all",
     "icon": [
       "../installer/icons/32x32.png",
       "../installer/icons/128x128.png",
       "../installer/icons/128x128@2x.png",
+      "../installer/icons/icon.icns",
       "../installer/icons/icon.ico",
       "../installer/icons/icon.png"
     ],
+    "macOS": {
+      "minimumSystemVersion": "12.0"
+    },
+    "linux": {
+      "appimage": {
+        "bundleMediaFramework": false
+      },
+      "deb": {
+        "section": "devel"
+      },
+      "rpm": {
+        "release": "1"
+      }
+    },
     "windows": {
       "webviewInstallMode": {
         "type": "downloadBootstrapper"
@@ -36,8 +51,8 @@
       },
       "wix": {
         "upgradeCode": "7C3D4A1E-8B2F-4F1A-9D6C-5E8A1B2C3D4E",
-        "fragmentPaths": ["../installer/windows/wix/embedbay-registry.wxs"],
-        "componentRefs": ["EmbedBayRegistryComponent"]
+        "fragmentPaths": ["../installer/windows/wix/emvect-registry.wxs"],
+        "componentRefs": ["EmvectRegistryComponent"]
       }
     }
   },
@@ -45,7 +60,7 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDQ0QThBQjNCMTUzMzBGNUMKUldSY0R6TVZPNnVvUkVZQURmU1lTZ3JaQUFHSC9ocHJrNVUwVXpLSTBlakhkK3lURnhKSE1QY1UK",
       "endpoints": [
-        "https://github.com/HeronKyaw/embedbay/releases/latest/download/latest.json"
+        "https://github.com/HeronKyaw/emvect/releases/latest/download/latest.json"
       ],
       "windows": {
         "installMode": "passive"

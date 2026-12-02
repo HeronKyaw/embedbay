@@ -5,6 +5,8 @@ use serde::Serialize;
 
 #[cfg(target_os = "windows")]
 mod windows;
+#[cfg(unix)]
+mod unix;
 #[cfg(target_os = "macos")]
 mod macos;
 #[cfg(target_os = "linux")]
@@ -134,6 +136,12 @@ pub fn open_external_url(url: &str) -> Result<(), String> {
 /// Returns the human-readable OS credential store name used by `keyring`.
 pub fn keyring_backend_name() -> &'static str {
     os_impl::keyring_backend_name()
+}
+
+/// Migrates legacy Windows `EmbedBay` Run-key autostart entry if present.
+/// Returns `true` if a legacy autostart entry was found and removed.
+pub fn migrate_legacy_autostart_registry() -> bool {
+    os_impl::migrate_legacy_autostart_registry()
 }
 
 /// Shows a Windows toast notification that invokes `on_click` when activated by the user.

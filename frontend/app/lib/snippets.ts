@@ -38,7 +38,7 @@ function resolveBaseUrl(ctx: ConnectionSnippetContext): string {
       return `postgresql://postgres@${connectHost}:${ctx.port}/postgres`;
     }
     if (ctx.engineType === "mariadb") {
-      return `mysql://root@${connectHost}:${ctx.port}/embedbay`;
+      return `mysql://root@${connectHost}:${ctx.port}/emvect`;
     }
     if (ctx.engineType === "redis_stack" || ctx.engineType === "redis") {
       return `redis://${connectHost}:${ctx.port}`;
@@ -537,7 +537,7 @@ Console.WriteLine(indexes.Results.Count);`,
 
 with Surreal("${url.replace(/^http/, "ws")}/rpc") as db:
     db.signin({"username": "root", "password": "root"})
-    db.use("embedbay", "default")
+    db.use("emvect", "default")
     print(db.query("INFO FOR DB;"))`,
       },
       {
@@ -548,7 +548,7 @@ with Surreal("${url.replace(/^http/, "ws")}/rpc") as db:
 const db = new Surreal();
 await db.connect("${url}/rpc");
 await db.signin({ username: "root", password: "root" });
-await db.use({ namespace: "embedbay", database: "default" });
+await db.use({ namespace: "emvect", database: "default" });
 console.log(await db.query("INFO FOR DB;"));`,
       },
       {
@@ -559,7 +559,7 @@ using SurrealDb.Net;
 
 using var db = new SurrealDbClient("${url}");
 await db.SignIn(new RootAuth { Username = "root", Password = "root" });
-await db.Use("embedbay", "default");
+await db.Use("emvect", "default");
 var res = await db.RawQuery("INFO FOR DB;");
 Console.WriteLine(res);`,
       },
@@ -569,7 +569,7 @@ Console.WriteLine(res);`,
         code: `curl -s -X POST "${url}/sql" \\
   -u root:root \\
   -H "Accept: application/json" \\
-  -H "surreal-ns: embedbay" \\
+  -H "surreal-ns: emvect" \\
   -H "surreal-db: default" \\
   -d "INFO FOR DB;"`,
       },
@@ -588,7 +588,7 @@ import sqlite_vec
 db = sqlite3.connect(r"${dbFile}")
 db.enable_load_extension(True)
 sqlite_vec.load(db)
-print(db.execute("SELECT name FROM _embedbay_collections;").fetchall())`,
+print(db.execute("SELECT name FROM _emvect_collections;").fetchall())`,
       },
       {
         id: "typescript",
@@ -598,7 +598,7 @@ import * as sqliteVec from "sqlite-vec";
 
 const db = new Database("${dbFile.replace(/\\/g, "/")}");
 sqliteVec.load(db);
-console.log(db.prepare("SELECT name FROM _embedbay_collections;").all());`,
+console.log(db.prepare("SELECT name FROM _emvect_collections;").all());`,
       },
       {
         id: "csharp",
@@ -610,7 +610,7 @@ using var conn = new SqliteConnection(@"Data Source=${dbFile}");
 conn.Open();
 conn.LoadExtension("vec0");
 using var cmd = conn.CreateCommand();
-cmd.CommandText = "SELECT name FROM _embedbay_collections;";
+cmd.CommandText = "SELECT name FROM _emvect_collections;";
 using var reader = cmd.ExecuteReader();
 while (reader.Read()) Console.WriteLine(reader.GetString(0));`,
       },
@@ -657,7 +657,7 @@ Console.WriteLine(info.Name);`,
   if (engine === "mariadb") {
     const dsn = url.startsWith("mysql")
       ? url
-      : `mysql://root@127.0.0.1:${ctx.port ?? 3306}/embedbay`;
+      : `mysql://root@127.0.0.1:${ctx.port ?? 3306}/emvect`;
     return [
       {
         id: "python",
@@ -666,7 +666,7 @@ Console.WriteLine(info.Name);`,
 import mariadb
 
 # pip install mariadb
-conn = mariadb.connect(host="127.0.0.1", port=${ctx.port ?? 3306}, user="root", database="embedbay")
+conn = mariadb.connect(host="127.0.0.1", port=${ctx.port ?? 3306}, user="root", database="emvect")
 cur = conn.cursor()
 cur.execute("SHOW TABLES;")
 print(cur.fetchall())`,
@@ -688,7 +688,7 @@ using MySqlConnector;
 
 await using var conn = new MySqlConnection(
     Environment.GetEnvironmentVariable("MARIADB_URL")
-    ?? "Server=127.0.0.1;Port=${ctx.port ?? 3306};User ID=root;Database=embedbay");
+    ?? "Server=127.0.0.1;Port=${ctx.port ?? 3306};User ID=root;Database=emvect");
 await conn.OpenAsync();
 await using var cmd = new MySqlCommand("SHOW TABLES;", conn);
 await using var reader = await cmd.ExecuteReaderAsync();
@@ -698,11 +698,11 @@ while (await reader.ReadAsync()) Console.WriteLine(reader.GetString(0));`,
         id: "sql",
         label: "SQL",
         code: `-- Connect via mariadb CLI
-mariadb -h 127.0.0.1 -P ${ctx.port ?? 3306} -u root embedbay
+mariadb -h 127.0.0.1 -P ${ctx.port ?? 3306} -u root emvect
 
 SELECT TABLE_NAME, COLUMN_TYPE
 FROM INFORMATION_SCHEMA.COLUMNS
-WHERE TABLE_SCHEMA = 'embedbay' AND DATA_TYPE = 'vector';`,
+WHERE TABLE_SCHEMA = 'emvect' AND DATA_TYPE = 'vector';`,
       },
     ];
   }
@@ -716,7 +716,7 @@ WHERE TABLE_SCHEMA = 'embedbay' AND DATA_TYPE = 'vector';`,
         code: `import duckdb
 
 con = duckdb.connect(r"${dbFile}")
-print(con.execute("SELECT name, dimensions, distance_metric FROM _embedbay_collections;").fetchall())`,
+print(con.execute("SELECT name, dimensions, distance_metric FROM _emvect_collections;").fetchall())`,
       },
       {
         id: "typescript",
@@ -725,7 +725,7 @@ print(con.execute("SELECT name, dimensions, distance_metric FROM _embedbay_colle
 
 const instance = await DuckDBInstance.create("${dbFile.replace(/\\/g, "/")}");
 const conn = await instance.connect();
-console.log(await (await conn.run("SELECT * FROM _embedbay_collections;")).getRowObjects());`,
+console.log(await (await conn.run("SELECT * FROM _emvect_collections;")).getRowObjects());`,
       },
       {
         id: "csharp",
@@ -736,7 +736,7 @@ using DuckDB.NET.Data;
 using var conn = new DuckDBConnection(@"Data Source=${dbFile}");
 await conn.OpenAsync();
 using var cmd = conn.CreateCommand();
-cmd.CommandText = "SELECT name, dimensions, distance_metric FROM _embedbay_collections;";
+cmd.CommandText = "SELECT name, dimensions, distance_metric FROM _emvect_collections;";
 using var reader = await cmd.ExecuteReaderAsync();
 while (await reader.ReadAsync()) Console.WriteLine(reader.GetString(0));`,
       },
@@ -745,7 +745,7 @@ while (await reader.ReadAsync()) Console.WriteLine(reader.GetString(0));`,
         label: "SQL",
         code: `-- Open in DuckDB CLI
 -- duckdb "${dbFile}"
-SELECT name, dimensions, distance_metric FROM _embedbay_collections;`,
+SELECT name, dimensions, distance_metric FROM _emvect_collections;`,
       },
     ];
   }
@@ -1054,7 +1054,7 @@ Console.WriteLine(res.Hits.Count);`,
 
 with Surreal("${url.replace(/^http/, "ws")}/rpc") as db:
     db.signin({"username": "root", "password": "root"})
-    db.use("embedbay", "default")
+    db.use("emvect", "default")
     res = db.query(
         "SELECT id, payload, document, vector::distance::knn() AS dist FROM ${ctx.collection} WHERE vector <|${ctx.topK},40|> $vec ORDER BY dist ASC;",
         {"vec": ${vecPy}},
@@ -1069,7 +1069,7 @@ with Surreal("${url.replace(/^http/, "ws")}/rpc") as db:
 const db = new Surreal();
 await db.connect("${url}/rpc");
 await db.signin({ username: "root", password: "root" });
-await db.use({ namespace: "embedbay", database: "default" });
+await db.use({ namespace: "emvect", database: "default" });
 const res = await db.query(
   "SELECT id, payload, document, vector::distance::knn() AS dist FROM ${ctx.collection} WHERE vector <|${ctx.topK},40|> $vec ORDER BY dist ASC;",
   { vec: ${vecJson} },
@@ -1084,7 +1084,7 @@ using SurrealDb.Net;
 
 using var db = new SurrealDbClient("${url}");
 await db.SignIn(new RootAuth { Username = "root", Password = "root" });
-await db.Use("embedbay", "default");
+await db.Use("emvect", "default");
 var res = await db.RawQuery(
     "SELECT id, payload, document, vector::distance::knn() AS dist FROM ${ctx.collection} WHERE vector <|${ctx.topK},40|> $vec ORDER BY dist ASC;",
     new Dictionary<string, object?> { ["vec"] = ${vecCs} });
@@ -1266,7 +1266,7 @@ Console.WriteLine(res.Hits.Count);`,
         label: "Python",
         code: `${queryComment}import json, mariadb
 
-conn = mariadb.connect(host="127.0.0.1", port=${ctx.port ?? 3306}, user="root", database="embedbay")
+conn = mariadb.connect(host="127.0.0.1", port=${ctx.port ?? 3306}, user="root", database="emvect")
 cur = conn.cursor()
 cur.execute(
     """
@@ -1288,7 +1288,7 @@ using System.Text.Json;
 using MySqlConnector;
 
 await using var conn = new MySqlConnection(
-    "Server=127.0.0.1;Port=${ctx.port ?? 3306};User ID=root;Database=embedbay");
+    "Server=127.0.0.1;Port=${ctx.port ?? 3306};User ID=root;Database=emvect");
 await conn.OpenAsync();
 var vecJson = JsonSerializer.Serialize(${vecCs});
 await using var cmd = new MySqlCommand(@"

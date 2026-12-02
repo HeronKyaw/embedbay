@@ -1,8 +1,7 @@
 import * as React from "react";
 import { HardDrive, Loader2, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { toast } from "@/components/ui/toast";
-import { cleanupUnusedEngines, getStorageUsage } from "@/ipc/engines";
+import { getStorageUsage } from "@/ipc/engines";
 import { formatBytes } from "@/lib/format";
 import { useRuntimeStore } from "@/stores/useRuntimeStore";
 import type { StorageUsageSummary } from "@/types/runtime";
@@ -10,11 +9,13 @@ import type { StorageUsageSummary } from "@/types/runtime";
 export function UnusedEngineCleanupBanner() {
   const installedCount = useRuntimeStore((s) => s.installedEngines.length);
   const instancesCount = useRuntimeStore((s) => s.instances.length);
-  const refreshCatalogAndInstalled = useRuntimeStore(
-    (s) => s.refreshCatalogAndInstalled,
+  const cleaningUnused = useRuntimeStore((s) => s.cleaningUnused);
+  const uninstallingEngines = useRuntimeStore((s) => s.uninstallingEngines);
+  const cleanupUnusedEnginesTracked = useRuntimeStore(
+    (s) => s.cleanupUnusedEnginesTracked,
   );
   const [summary, setSummary] = React.useState<StorageUsageSummary | null>(null);
-  const [cleaning, setCleaning] = React.useState(false);
+  const hasActiveUninstall = Object.keys(uninstallingEngines).length > 0;
 
   const loadUsage = React.useCallback(async () => {
     try {
@@ -34,23 +35,9 @@ export function UnusedEngineCleanupBanner() {
   }
 
   const handleCleanup = async () => {
-    if (cleaning) return;
-    setCleaning(true);
-    try {
-      const res = await cleanupUnusedEngines(summary.unused_grace_days);
-      await Promise.all([loadUsage(), refreshCatalogAndInstalled()]);
-      toast.success(
-        `Removed ${res.removed_count} unused engine version(s)`,
-        `Reclaimed ${formatBytes(res.freed_bytes)} on disk.`,
-      );
-    } catch (err: unknown) {
-      toast.error(
-        "Cleanup failed",
-        err instanceof Error ? err.message : String(err),
-      );
-    } finally {
-      setCleaning(false);
-    }
+    if (cleaningUnused || hasActiveUninstall) return;
+    await cleanupUnusedEnginesTracked(summary.unused_grace_days);
+    await loadUsage();
   };
 
   return (
@@ -73,15 +60,15 @@ export function UnusedEngineCleanupBanner() {
         type="button"
         variant="secondary"
         size="sm"
-        disabled={cleaning}
+        disabled={cleaningUnused || hasActiveUninstall}
         onClick={() => void handleCleanup()}
       >
-        {cleaning ? (
+        {cleaningUnused ? (
           <Loader2 className="h-3.5 w-3.5 animate-spin" />
         ) : (
           <Trash2 className="h-3.5 w-3.5" />
         )}
-        Clean Up Unused
+        {cleaningUnused ? "Cleaning Up..." : "Clean Up Unused"}
       </Button>
     </div>
   );

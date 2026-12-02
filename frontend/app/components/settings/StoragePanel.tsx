@@ -11,11 +11,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
-import {
-  cleanupUnusedEngines,
-  compactDatabase,
-  getStorageUsage,
-} from "@/ipc/engines";
+import { compactDatabase, getStorageUsage } from "@/ipc/engines";
 import { openDataPath } from "@/ipc/system";
 import { formatBytes } from "@/lib/format";
 import { useAppStore } from "@/stores/useAppStore";
@@ -26,14 +22,16 @@ export function StoragePanel() {
   const appStatus = useAppStore((s) => s.appStatus);
   const installedCount = useRuntimeStore((s) => s.installedEngines.length);
   const instancesCount = useRuntimeStore((s) => s.instances.length);
-  const refreshCatalogAndInstalled = useRuntimeStore(
-    (s) => s.refreshCatalogAndInstalled,
+  const cleaningUnused = useRuntimeStore((s) => s.cleaningUnused);
+  const uninstallingEngines = useRuntimeStore((s) => s.uninstallingEngines);
+  const cleanupUnusedEnginesTracked = useRuntimeStore(
+    (s) => s.cleanupUnusedEnginesTracked,
   );
 
   const [usage, setUsage] = React.useState<StorageUsageSummary | null>(null);
   const [loading, setLoading] = React.useState(false);
-  const [cleaning, setCleaning] = React.useState(false);
   const [compacting, setCompacting] = React.useState(false);
+  const hasActiveUninstall = Object.keys(uninstallingEngines).length > 0;
 
   const fetchUsage = React.useCallback(async (manual = false) => {
     setLoading(true);
@@ -82,30 +80,9 @@ export function StoragePanel() {
   };
 
   const handleCleanupUnused = async () => {
-    if (cleaning) return;
-    setCleaning(true);
-    try {
-      const result = await cleanupUnusedEngines();
-      await Promise.all([fetchUsage(), refreshCatalogAndInstalled()]);
-      if (result.removed_count > 0) {
-        toast.success(
-          `Cleaned up ${result.removed_count} unused engine(s)`,
-          `Freed ${formatBytes(result.freed_bytes)} of disk space.`,
-        );
-      } else {
-        toast.info("Nothing to clean up", "All installed engines are in use.");
-      }
-      if (result.skipped.length > 0) {
-        toast.error("Some versions skipped", result.skipped.join("; "));
-      }
-    } catch (err: unknown) {
-      toast.error(
-        "Storage cleanup failed",
-        err instanceof Error ? err.message : String(err),
-      );
-    } finally {
-      setCleaning(false);
-    }
+    if (cleaningUnused || hasActiveUninstall) return;
+    await cleanupUnusedEnginesTracked();
+    await fetchUsage();
   };
 
   const handleCompactDb = async () => {
@@ -310,15 +287,20 @@ export function StoragePanel() {
             type="button"
             variant="secondary"
             size="sm"
-            disabled={cleaning || !usage || usage.unused_engine_count === 0}
+            disabled={
+              cleaningUnused ||
+              hasActiveUninstall ||
+              !usage ||
+              usage.unused_engine_count === 0
+            }
             onClick={() => void handleCleanupUnused()}
           >
-            {cleaning ? (
+            {cleaningUnused ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
             ) : (
               <Trash2 className="h-3.5 w-3.5" />
             )}
-            Clean Up Unused
+            {cleaningUnused ? "Cleaning Up..." : "Clean Up Unused"}
           </Button>
         </div>
 
@@ -336,7 +318,12 @@ export function StoragePanel() {
                   <span className="font-mono text-[var(--text-secondary)]">
                     v{eng.version}
                   </span>
-                  {eng.in_use_by.length > 0 ? (
+                  {uninstallingEngines[eng.id] ? (
+                    <Badge variant="error">
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                      Removing...
+                    </Badge>
+                  ) : eng.in_use_by.length > 0 ? (
                     <Badge variant="running">
                       In Use ({eng.in_use_by.length})
                     </Badge>

@@ -1,13 +1,13 @@
 [package]
-name = "embedbay"
-version = "0.1.4"
+name = "emvect"
+version = "0.2.0-beta.2"
 description = "Local Vector DB Manager & Explorer"
-authors = ["EmbedBay"]
+authors = ["Emvect"]
 license = "MIT"
 edition = "2021"
 
 [lib]
-name = "embedbay_lib"
+name = "emvect_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
@@ -52,11 +52,14 @@ windows-sys = { version = "0.59", features = ["Win32_System_Console"] }
 keyring = { version = "3", features = ["windows-native"] }
 tauri-winrt-notification = "0.8"
 
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
 [target.'cfg(target_os = "macos")'.dependencies]
 keyring = { version = "3", features = ["apple-native"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
-keyring = { version = "3", features = ["sync-secret-service"] }
+keyring = { version = "3", features = ["sync-secret-service", "crypto-rust"] }
 
 [dev-dependencies]
 tempfile = "3"

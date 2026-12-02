@@ -9,7 +9,7 @@ import { remote } from "webdriverio";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
-const APP_EXE = path.join(ROOT, "backend", "target", "debug", "embedbay.exe");
+const APP_EXE = path.join(ROOT, "backend", "target", "debug", "emvect.exe");
 const EDGE_DRIVER = path.join(__dirname, ".bin", "msedgedriver.exe");
 const SCREENSHOT_DIR = path.join(__dirname, ".bin");
 const PORT = 4444;
@@ -376,7 +376,7 @@ async function run() {
     }
     tauriDriver.kill();
     if (process.platform === "win32") {
-      spawnSync("taskkill", ["/IM", "embedbay.exe", "/F"], { stdio: "ignore" });
+      spawnSync("taskkill", ["/IM", "emvect.exe", "/F"], { stdio: "ignore" });
     }
   }
 }

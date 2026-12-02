@@ -25,6 +25,12 @@ pub fn create_instance(
     state: State<'_, AppState>,
     payload: CreateInstancePayload,
 ) -> Result<InstanceRecord, String> {
+    crate::commands::engines::ensure_engine_not_uninstalling(
+        &state.uninstalling_engines,
+        &payload.engine_type,
+        &payload.engine_version,
+    )?;
+
     let instance = state
         .db
         .create_instance(payload)
@@ -72,6 +78,16 @@ pub async fn update_instance(
             "Stop the instance before changing host, port, version, config, or data directory."
                 .to_string(),
         );
+    }
+
+    if let Some(ref next_version) = payload.engine_version {
+        if next_version != &existing.engine_version {
+            crate::commands::engines::ensure_engine_not_uninstalling(
+                &state.uninstalling_engines,
+                &existing.engine_type,
+                next_version,
+            )?;
+        }
     }
 
     state

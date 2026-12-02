@@ -32,6 +32,9 @@ export interface CatalogEngineView {
   install_notice?: string | null;
   default_port: number;
   default_grpc_port: number | null;
+  supported_on_current_platform?: boolean;
+  supported_platforms?: string[];
+  supported_targets?: string[];
   versions: CatalogVersionView[];
 }
 

@@ -45,7 +45,7 @@ function buildMarkdownReport(d: DiagnosticsReport): string {
   const dbTotalBytes =
     d.database.db_bytes + d.database.wal_bytes + d.database.shm_bytes;
   const lines = [
-    "# EmbedBay Diagnostic Report",
+    "# Emvect Diagnostic Report",
     "",
     "## Application",
     `- Version: v${d.app.version}`,

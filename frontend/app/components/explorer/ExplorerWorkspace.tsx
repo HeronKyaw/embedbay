@@ -74,7 +74,7 @@ function isBackGuardState(state: unknown): boolean {
   return (
     typeof state === "object" &&
     state !== null &&
-    (state as { embedbayBackGuard?: unknown }).embedbayBackGuard === true
+    (state as { emvectBackGuard?: unknown }).emvectBackGuard === true
   );
 }
 
@@ -86,7 +86,7 @@ function pushBackGuard(): void {
     typeof window.history.state === "object" && window.history.state !== null
       ? (window.history.state as Record<string, unknown>)
       : {};
-  window.history.pushState({ ...baseState, embedbayBackGuard: true }, "");
+  window.history.pushState({ ...baseState, emvectBackGuard: true }, "");
 }
 
 function CollectionTabPane({
@@ -868,6 +868,17 @@ export function ExplorerWorkspace({
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "BrowserBack") {
+        triggerDirectBack(event);
+        return;
+      }
+      if (
+        isMac &&
+        event.metaKey &&
+        !event.ctrlKey &&
+        !event.altKey &&
+        !event.shiftKey &&
+        event.key === "["
+      ) {
         triggerDirectBack(event);
         return;
       }

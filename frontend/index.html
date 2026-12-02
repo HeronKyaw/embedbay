@@ -3,12 +3,14 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="icon" type="image/svg+xml" href="/embedbay-icon.svg" />
-    <title>EmbedBay</title>
+    <link rel="icon" type="image/svg+xml" href="/emvect-icon.svg" />
+    <title>Emvect</title>
     <script>
       (function () {
         try {
-          var t = localStorage.getItem("embedbay-theme");
+          var t =
+            localStorage.getItem("emvect-theme") ||
+            localStorage.getItem("embedbay-theme");
           var pref = t === "light" || t === "dark" || t === "system" ? t : "system";
           var resolved =
             pref === "system"
@@ -42,7 +44,7 @@
         color: #0f172a;
       }
 
-      #embedbay-splash {
+      #emvect-splash {
         position: fixed;
         inset: 0;
         z-index: 9999;
@@ -59,12 +61,12 @@
         -webkit-user-select: none;
       }
 
-      html[data-theme="light"] #embedbay-splash {
+      html[data-theme="light"] #emvect-splash {
         background-color: #f8fafc;
         color: #0f172a;
       }
 
-      #embedbay-splash.splash-hidden {
+      #emvect-splash.splash-hidden {
         opacity: 0;
         pointer-events: none;
       }
@@ -111,10 +113,10 @@
         height: 100%;
         border-radius: 9999px;
         background: linear-gradient(90deg, #14b8a6, #38bdf8);
-        animation: embedbay-splash-slide 1.15s ease-in-out infinite;
+        animation: emvect-splash-slide 1.15s ease-in-out infinite;
       }
 
-      @keyframes embedbay-splash-slide {
+      @keyframes emvect-splash-slide {
         0% {
           transform: translateX(-110%);
         }
@@ -125,7 +127,7 @@
     </style>
   </head>
   <body class="bg-[var(--bg-canvas)] text-[var(--text-primary)] antialiased selection:bg-[var(--accent-primary)]/25">
-    <div id="embedbay-splash" aria-label="Loading EmbedBay">
+    <div id="emvect-splash" aria-label="Loading Emvect">
       <div class="splash-brand">
         <svg width="56" height="56" viewBox="0 0 1024 1024" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
           <defs>
@@ -163,7 +165,7 @@
           <rect x="358" y="624" width="202" height="28" rx="14" fill="#14B8A6" />
           <rect x="588" y="576" width="80" height="28" rx="14" fill="#38BDF8" />
         </svg>
-        <div class="splash-title">EmbedBay</div>
+        <div class="splash-title">Emvect</div>
         <div class="splash-subtitle">Starting local vector workspace...</div>
       </div>
       <div class="splash-track">

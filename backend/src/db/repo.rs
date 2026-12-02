@@ -713,6 +713,20 @@ impl Database {
         Ok(inst)
     }
 
+    pub fn update_instance_migration_fields(
+        &self,
+        id: &str,
+        data_dir: &str,
+        config_json: &str,
+    ) -> Result<(), DbError> {
+        let conn = self.conn.lock().map_err(|_| DbError::LockPoisoned)?;
+        conn.execute(
+            "UPDATE instances SET data_dir = ?1, config_json = ?2 WHERE id = ?3",
+            params![data_dir, config_json, id],
+        )?;
+        Ok(())
+    }
+
     pub fn delete_instance(&self, id: &str) -> Result<bool, DbError> {
         let mut conn = self.conn.lock().map_err(|_| DbError::LockPoisoned)?;
         let tx = conn.transaction()?;

@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::RwLock;
 
@@ -103,6 +103,9 @@ pub struct CatalogEngineView {
     pub install_notice: Option<String>,
     pub default_port: u16,
     pub default_grpc_port: Option<u16>,
+    pub supported_on_current_platform: bool,
+    pub supported_platforms: Vec<String>,
+    pub supported_targets: Vec<String>,
     pub versions: Vec<CatalogVersionView>,
 }
 
@@ -244,6 +247,50 @@ impl ManifestService {
         Ok((engine, target_key))
     }
 
+    fn collect_supported_platforms(engine: &EngineCatalogEntry) -> Vec<String> {
+        let mut has_win = false;
+        let mut has_mac = false;
+        let mut has_linux = false;
+
+        for ver in &engine.versions {
+            for target in ver.targets.keys() {
+                if target == "universal" {
+                    has_win = true;
+                    has_mac = true;
+                    has_linux = true;
+                } else if target.contains("windows") {
+                    has_win = true;
+                } else if target.contains("apple-darwin") {
+                    has_mac = true;
+                } else if target.contains("linux") {
+                    has_linux = true;
+                }
+            }
+        }
+
+        let mut platforms = Vec::new();
+        if has_win {
+            platforms.push("Windows".to_string());
+        }
+        if has_mac {
+            platforms.push("macOS".to_string());
+        }
+        if has_linux {
+            platforms.push("Linux".to_string());
+        }
+        platforms
+    }
+
+    fn collect_supported_targets(engine: &EngineCatalogEntry) -> Vec<String> {
+        let mut targets = BTreeSet::new();
+        for ver in &engine.versions {
+            for target in ver.targets.keys() {
+                targets.insert(target.clone());
+            }
+        }
+        targets.into_iter().collect()
+    }
+
     pub fn catalog_for_target(
         &self,
         target_triple: &str,
@@ -280,22 +327,27 @@ impl ManifestService {
                 });
             }
 
-            if !versions.is_empty() {
-                out.push(CatalogEngineView {
-                    engine_type: engine.engine_type.clone(),
-                    display_name: engine.display_name.clone(),
-                    description: engine.description.clone(),
-                    tier: engine.tier,
-                    embedded: engine.embedded,
-                    runtime_kind: engine.runtime_kind.clone(),
-                    ram_hint: engine.ram_hint.clone(),
-                    category: engine.category.clone(),
-                    install_notice: engine.install_notice.clone(),
-                    default_port: engine.default_port,
-                    default_grpc_port: engine.default_grpc_port,
-                    versions,
-                });
-            }
+            let supported_on_current_platform = !versions.is_empty();
+            let supported_platforms = Self::collect_supported_platforms(engine);
+            let supported_targets = Self::collect_supported_targets(engine);
+
+            out.push(CatalogEngineView {
+                engine_type: engine.engine_type.clone(),
+                display_name: engine.display_name.clone(),
+                description: engine.description.clone(),
+                tier: engine.tier,
+                embedded: engine.embedded,
+                runtime_kind: engine.runtime_kind.clone(),
+                ram_hint: engine.ram_hint.clone(),
+                category: engine.category.clone(),
+                install_notice: engine.install_notice.clone(),
+                default_port: engine.default_port,
+                default_grpc_port: engine.default_grpc_port,
+                supported_on_current_platform,
+                supported_platforms,
+                supported_targets,
+                versions,
+            });
         }
         Ok(out)
     }
@@ -371,6 +423,55 @@ mod tests {
             .expect("os");
         assert!(es.install_notice.is_some());
         assert!(os.install_notice.is_some());
+        assert!(qdrant
+            .supported_targets
+            .contains(&"x86_64-pc-windows-msvc".to_string()));
+        assert!(qdrant
+            .supported_targets
+            .contains(&"aarch64-apple-darwin".to_string()));
+        assert!(qdrant
+            .supported_targets
+            .contains(&"x86_64-unknown-linux-gnu".to_string()));
+        assert!(es
+            .supported_targets
+            .contains(&"aarch64-apple-darwin".to_string()));
+        assert!(!es
+            .supported_targets
+            .contains(&"x86_64-apple-darwin".to_string()));
+        let sqlite_vec = catalog
+            .iter()
+            .find(|e| e.engine_type == "sqlite_vec")
+            .expect("sqlite_vec");
+        assert_eq!(sqlite_vec.supported_targets, vec!["universal".to_string()]);
+
+        // Weaviate & Redis Stack are macOS + Linux only (present on Windows as unsupported)
+        for unix_only in ["weaviate", "redis_stack"] {
+            let win_entry = catalog
+                .iter()
+                .find(|e| e.engine_type == unix_only)
+                .unwrap_or_else(|| panic!("missing unix-only engine '{}'", unix_only));
+            assert!(!win_entry.supported_on_current_platform);
+            assert!(win_entry.versions.is_empty());
+            assert_eq!(
+                win_entry.supported_platforms,
+                vec!["macOS".to_string(), "Linux".to_string()]
+            );
+        }
+
+        for unix_target in ["aarch64-apple-darwin", "x86_64-apple-darwin", "x86_64-unknown-linux-gnu"]
+        {
+            let unix_catalog = service
+                .catalog_for_target(unix_target, &db)
+                .expect("unix catalog");
+            for unix_only in ["weaviate", "redis_stack"] {
+                let entry = unix_catalog
+                    .iter()
+                    .find(|e| e.engine_type == unix_only)
+                    .unwrap_or_else(|| panic!("missing '{}' for {}", unix_only, unix_target));
+                assert!(entry.supported_on_current_platform);
+                assert!(!entry.versions.is_empty());
+            }
+        }
 
         let bundled: EngineManifest =
             serde_json::from_str(BUNDLED_MANIFEST_JSON).expect("parse bundled manifest");
@@ -462,5 +563,60 @@ mod tests {
         let reloaded_count = service.reload().expect("reload");
         assert_eq!(reloaded_count, 1);
         assert_eq!(service.diagnostics_info().expect("diag").schema_version, 99);
+    }
+
+    #[test]
+    fn catalog_for_target_includes_unsupported_engines_with_platform_metadata() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let db = Database::init(dir.path().to_path_buf()).expect("db init");
+        let mut targets = HashMap::new();
+        targets.insert(
+            "x86_64-pc-windows-msvc".to_string(),
+            EngineTargetArtifact {
+                url: "https://example.com/mariadb.zip".to_string(),
+                sha256: "a".repeat(64),
+                size_bytes: 1024,
+                archive_type: ArchiveType::Zip,
+                binary_rel_path: "bin/mariadbd.exe".to_string(),
+                extra_archives: Vec::new(),
+            },
+        );
+        let service = ManifestService::from_manifest_for_test(
+            dir.path().join("manifest.json"),
+            EngineManifest {
+                schema_version: 1,
+                updated_at: "2026-11-28T00:00:00Z".to_string(),
+                engines: vec![EngineCatalogEntry {
+                    engine_type: "mariadb".to_string(),
+                    display_name: "MariaDB".to_string(),
+                    description: "Portable MariaDB".to_string(),
+                    tier: 1,
+                    embedded: false,
+                    runtime_kind: "sql_portable".to_string(),
+                    ram_hint: None,
+                    category: None,
+                    install_notice: None,
+                    default_port: 3306,
+                    default_grpc_port: None,
+                    versions: vec![EngineVersionEntry {
+                        version: "11.8.10".to_string(),
+                        recommended: true,
+                        targets,
+                    }],
+                }],
+            },
+        );
+
+        let mac_catalog = service
+            .catalog_for_target("aarch64-apple-darwin", &db)
+            .expect("mac catalog");
+        assert_eq!(mac_catalog.len(), 1);
+        assert!(!mac_catalog[0].supported_on_current_platform);
+        assert!(mac_catalog[0].versions.is_empty());
+        assert_eq!(mac_catalog[0].supported_platforms, vec!["Windows".to_string()]);
+        assert_eq!(
+            mac_catalog[0].supported_targets,
+            vec!["x86_64-pc-windows-msvc".to_string()]
+        );
     }
 }

@@ -1,7 +1,7 @@
 {
-  "name": "embedbay-frontend",
+  "name": "emvect-frontend",
   "private": true,
-  "version": "0.1.4",
+  "version": "0.2.0-beta.2",
   "license": "MIT",
   "type": "module",
   "scripts": {

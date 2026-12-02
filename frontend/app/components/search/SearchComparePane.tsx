@@ -17,6 +17,7 @@ import { listCollections, searchVectors } from "@/ipc/explorer";
 import { formatUserError } from "@/lib/errors";
 import { isEmbeddedEngine } from "@/lib/engineVersions";
 import { cn } from "@/lib/utils";
+import { useAppStore } from "@/stores/useAppStore";
 import { useRuntimeStore } from "@/stores/useRuntimeStore";
 import { useTabsStore, type WorkspaceTab } from "@/stores/useTabsStore";
 import type {
@@ -80,6 +81,7 @@ function getRankDeltaBadge(
 }
 
 export function SearchComparePane({ tab }: { tab: WorkspaceTab }) {
+  const isMac = useAppStore((s) => s.appStatus?.platform.os === "macos");
   const instances = useRuntimeStore((s) => s.instances);
   const metrics = useRuntimeStore((s) => s.metrics);
   const remoteConnections = useTabsStore((s) => s.remoteConnections);
@@ -551,7 +553,7 @@ export function SearchComparePane({ tab }: { tab: WorkspaceTab }) {
                 void handleRunCompare();
               }
             }}
-            placeholder="Shared search query for Panel A & Panel B (Ctrl+Enter to compare)..."
+            placeholder={`Shared search query for Panel A & Panel B (${isMac ? "⌘+Enter" : "Ctrl+Enter"} to compare)...`}
             className="h-9 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-strong)] focus:outline-none"
           />
         ) : (

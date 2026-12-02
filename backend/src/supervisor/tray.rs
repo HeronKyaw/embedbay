@@ -18,14 +18,23 @@ pub fn open_or_focus_main_window(app: &AppHandle) -> tauri::Result<()> {
         return Ok(());
     }
 
-    let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
-        .title("EmbedBay")
+    let builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
+        .title("Emvect")
         .inner_size(1280.0, 800.0)
         .min_inner_size(960.0, 640.0)
         .background_color(tauri::window::Color(9, 12, 18, 255))
-        .center()
-        .decorations(false)
-        .build()?;
+        .center();
+
+    #[cfg(target_os = "macos")]
+    let builder = builder
+        .decorations(true)
+        .title_bar_style(tauri::TitleBarStyle::Overlay)
+        .hidden_title(true);
+
+    #[cfg(not(target_os = "macos"))]
+    let builder = builder.decorations(false);
+
+    let window = builder.build()?;
 
     let _ = window.show();
     let _ = window.set_focus();
@@ -37,7 +46,7 @@ pub fn open_or_focus_main_window(app: &AppHandle) -> tauri::Result<()> {
 pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
     let icon = Image::from_bytes(TRAY_ICON_BYTES)?;
 
-    let open_item = MenuItem::with_id(app, "open", "Open EmbedBay", true, None::<&str>)?;
+    let open_item = MenuItem::with_id(app, "open", "Open Emvect", true, None::<&str>)?;
     let stop_all_item = MenuItem::with_id(
         app,
         "stop_all",
@@ -53,16 +62,16 @@ pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
         None::<&str>,
     )?;
     let separator = PredefinedMenuItem::separator(app)?;
-    let quit_item = MenuItem::with_id(app, "quit", "Quit EmbedBay", true, None::<&str>)?;
+    let quit_item = MenuItem::with_id(app, "quit", "Quit Emvect", true, None::<&str>)?;
 
     let menu = Menu::with_items(
         app,
         &[&open_item, &stop_all_item, &stop_idle_item, &separator, &quit_item],
     )?;
 
-    TrayIconBuilder::with_id("embedbay-tray")
+    TrayIconBuilder::with_id("emvect-tray")
         .icon(icon)
-        .tooltip("EmbedBay")
+        .tooltip("Emvect")
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app_handle, event| match event.id.as_ref() {

@@ -21,6 +21,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { EngineIcon } from "@/components/ui/engine-icon";
+import { OsSupportBadges } from "@/components/ui/os-support-badges";
 import { toast } from "@/components/ui/toast";
 import {
   compareVersionStrings,
@@ -53,6 +54,7 @@ function EngineCard({
   const openCreateInstanceModal = useRuntimeStore(
     (s) => s.openCreateInstanceModal,
   );
+  const appStatus = useAppStore((s) => s.appStatus);
 
   const recommended =
     engine.versions.find((v) => v.recommended) ?? engine.versions[0];
@@ -83,6 +85,12 @@ function EngineCard({
   const isUninstalling = Boolean(activeUninstall);
   const isPaused = activeInstall?.stage === "paused";
   const isInstalled = engine.versions.some((v) => v.installed);
+  const isSupported =
+    engine.supported_on_current_platform ?? engine.versions.length > 0;
+  const supportedPlatformsLabel =
+    engine.supported_platforms && engine.supported_platforms.length > 0
+      ? engine.supported_platforms.join(" · ")
+      : null;
   const isBuiltInZeroDownload =
     engine.embedded && (recommended?.size_bytes ?? 0) === 0;
 
@@ -180,6 +188,18 @@ function EngineCard({
                   Installed
                 </Badge>
               )
+            ) : !isSupported ? (
+              <Badge
+                variant="default"
+                className="shrink-0 border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[var(--text-muted)]"
+                title={
+                  supportedPlatformsLabel
+                    ? `Local install available on: ${supportedPlatformsLabel}. Remote connections remain supported.`
+                    : "Local install is not available for this OS/architecture."
+                }
+              >
+                Not on this device
+              </Badge>
             ) : (
               recommended && (
                 <span className="shrink-0 font-mono text-[10px] text-[var(--text-muted)]">
@@ -304,15 +324,30 @@ function EngineCard({
 
         {/* Uniform Card Footer */}
         <div className="mt-4 flex items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-3">
-          <span className="truncate font-mono text-[10px] text-[var(--text-muted)]">
-            {isBuiltInZeroDownload
-              ? "Built-in · Zero daemon"
-              : `${recommended ? formatBytes(recommended.size_bytes) : "—"} · :${engine.default_port}${
-                  engine.versions.length > 1
-                    ? ` · ${engine.versions.length} versions`
-                    : ""
-                }`}
-          </span>
+          <div className="flex min-w-0 items-center gap-2">
+            <OsSupportBadges
+              supportedPlatforms={engine.supported_platforms}
+              supportedTargets={engine.supported_targets}
+              supportedOnCurrentPlatform={isSupported}
+              currentOs={appStatus?.platform.os}
+              currentTargetTriple={appStatus?.platform.target_triple}
+              variant="compact"
+              className="shrink-0"
+            />
+            <span className="truncate font-mono text-[10px] text-[var(--text-muted)]">
+              {!isSupported
+                ? supportedPlatformsLabel
+                  ? `Local: ${supportedPlatformsLabel}`
+                  : "Unsupported platform"
+                : isBuiltInZeroDownload
+                  ? "Built-in · Zero daemon"
+                  : `${recommended ? formatBytes(recommended.size_bytes) : "—"}${
+                      engine.versions.length > 1
+                        ? ` · ${engine.versions.length} versions`
+                        : ""
+                    }`}
+            </span>
+          </div>
 
           <div
             className="flex shrink-0 items-center gap-2"
@@ -380,6 +415,20 @@ function EngineCard({
                   )}
                 </Button>
               </>
+            ) : !isSupported ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled
+                title={
+                  supportedPlatformsLabel
+                    ? `Local runtime is only available on ${supportedPlatformsLabel}. You can still connect to a remote server in Vector Explorer.`
+                    : "Not supported on this device."
+                }
+              >
+                Unsupported
+              </Button>
             ) : (
               <Button
                 type="button"
@@ -632,13 +681,16 @@ export function EngineCatalog({
       !(
         typeof window.history.state === "object" &&
         window.history.state !== null &&
-        (window.history.state as { embedbayStoreDetail?: boolean })
-          .embedbayStoreDetail
+        (window.history.state as { emvectStoreDetail?: boolean })
+          .emvectStoreDetail
       )
     ) {
-      window.history.pushState({ embedbayStoreDetail: true }, "");
+      window.history.pushState({ emvectStoreDetail: true }, "");
     }
 
+    const isMac =
+      appStatus?.platform.os === "macos" ||
+      /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent);
     const goBack = () => setSelectedStoreEngine(null);
     const onMouseDown = (e: MouseEvent) => {
       if (e.button === 3) {
@@ -647,7 +699,11 @@ export function EngineCatalog({
       }
     };
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "BrowserBack" || (e.altKey && e.key === "ArrowLeft")) {
+      if (
+        e.key === "BrowserBack" ||
+        (isMac && e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && e.key === "[") ||
+        (!isMac && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.key === "ArrowLeft")
+      ) {
         e.preventDefault();
         goBack();
       }

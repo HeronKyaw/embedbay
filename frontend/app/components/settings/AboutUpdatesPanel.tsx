@@ -11,7 +11,7 @@ import {
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
-import { EmbedBayLogo } from "@/components/layout/EmbedBayLogo";
+import { EmvectLogo } from "@/components/layout/EmvectLogo";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
@@ -24,17 +24,17 @@ const PROJECT_LINKS = [
   {
     label: "GitHub Repository",
     subtitle: "Source code & architecture docs",
-    url: "https://github.com/HeronKyaw/embedbay",
+    url: "https://github.com/HeronKyaw/emvect",
   },
   {
     label: "Releases & Changelog",
     subtitle: "Signed installers & version history",
-    url: "https://github.com/HeronKyaw/embedbay/releases",
+    url: "https://github.com/HeronKyaw/emvect/releases",
   },
   {
     label: "Report an Issue",
     subtitle: "Bugs, engine requests & feedback",
-    url: "https://github.com/HeronKyaw/embedbay/issues",
+    url: "https://github.com/HeronKyaw/emvect/issues",
   },
 ] as const;
 
@@ -279,11 +279,11 @@ export function AboutUpdatesPanel() {
       <section className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
-            <EmbedBayLogo size={48} />
+            <EmvectLogo size={48} />
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className="text-base font-semibold tracking-tight text-[var(--text-primary)]">
-                  EmbedBay
+                  Emvect
                 </h3>
                 <Badge variant="accent" className="font-mono">
                   v{currentVersion}
@@ -416,16 +416,16 @@ export function AboutUpdatesPanel() {
               <div className="flex items-center gap-1.5 font-semibold text-[var(--status-running)]">
                 <Sparkles className="h-3.5 w-3.5" />
                 {readyToInstall
-                  ? `EmbedBay v${availableUpdate.version} downloaded — ready to install`
+                  ? `Emvect v${availableUpdate.version} downloaded — ready to install`
                   : downloadingUpdate
-                    ? `Downloading EmbedBay v${availableUpdate.version}...`
+                    ? `Downloading Emvect v${availableUpdate.version}...`
                     : `Release v${availableUpdate.version} available`}
               </div>
               <button
                 type="button"
                 onClick={() =>
                   void handleOpenLink(
-                    `https://github.com/HeronKyaw/embedbay/releases/tag/v${availableUpdate.version}`,
+                    `https://github.com/HeronKyaw/emvect/releases/tag/v${availableUpdate.version}`,
                   )
                 }
                 className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)] cursor-pointer"
