@@ -2,7 +2,7 @@ import * as React from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Copy, Minus, PanelLeft, PanelLeftClose, Search, Square, X } from "lucide-react";
 import { ActivityCenterButton } from "@/components/layout/ActivityCenterButton";
-import { EmbedBayLogo } from "@/components/layout/EmbedBayLogo";
+import { EmvectLogo } from "@/components/layout/EmvectLogo";
 import { isTauriRuntime } from "@/ipc/system";
 import { cn } from "@/lib/utils";
 import { useAppStore } from "@/stores/useAppStore";
@@ -70,7 +70,7 @@ export function AdaptiveTitlebar({
 
   const closeTooltip =
     appStatus?.close_behavior === "quit"
-      ? "Quit EmbedBay"
+      ? "Quit Emvect"
       : "Close to System Tray";
 
   return (
@@ -102,10 +102,10 @@ export function AdaptiveTitlebar({
           data-tauri-drag-region
           className="flex h-full min-w-0 flex-1 items-center gap-2 px-2.5"
         >
-          <EmbedBayLogo size={16} />
+          <EmvectLogo size={16} />
           <span className="inline-flex min-w-0 items-baseline gap-1.5 leading-none">
             <span className="shrink-0 font-semibold tracking-tight text-[var(--text-primary)]">
-              EmbedBay
+              Emvect
             </span>
             <span className="shrink-0 text-[var(--border-strong)]">/</span>
             <span className="truncate text-[11px] font-medium text-[var(--text-secondary)]">

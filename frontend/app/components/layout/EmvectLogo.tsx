@@ -1,7 +1,7 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
-export function EmbedBayLogo({
+export function EmvectLogo({
   className,
   size = 18,
 }: {

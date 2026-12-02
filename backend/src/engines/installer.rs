@@ -324,7 +324,7 @@ async fn install_engine_inner(
     let primary_archive = downloads_dir.join(format!("{}-{}.part", engine_type, version));
     let is_loopback = artifact.url.starts_with("http://127.0.0.1")
         || artifact.url.starts_with("http://localhost");
-    let mut client_builder = reqwest::Client::builder().user_agent("EmbedBay/0.1");
+    let mut client_builder = reqwest::Client::builder().user_agent("Emvect/0.2");
     if is_loopback {
         client_builder = client_builder.no_proxy();
     }

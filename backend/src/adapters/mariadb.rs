@@ -221,8 +221,12 @@ fn distance_to_score(dist: f32, metric: &str) -> f32 {
 }
 
 impl MariaDbAdapter {
-    pub fn from_local(host: &str, port: u16) -> Result<Self, AdapterError> {
-        let url = format!("mysql://root@{}:{}/embedbay", host, port);
+    pub fn from_local(host: &str, port: u16, database: Option<&str>) -> Result<Self, AdapterError> {
+        let db_name = database
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .unwrap_or("emvect");
+        let url = format!("mysql://root@{}:{}/{}", host, port, db_name);
         let opts = Opts::from_url(&url)
             .map_err(|e| AdapterError::InvalidRequest(format!("Invalid MariaDB URL: {}", e)))?;
         Ok(Self { opts })

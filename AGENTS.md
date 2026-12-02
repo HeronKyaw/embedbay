@@ -1,4 +1,4 @@
-# EmbedBay Agent Rules
+# Emvect Agent Rules
 - Follow [docs/architecture.md](docs/architecture.md) and [docs/development.md](docs/development.md) as the engineering reference.
 - Folder layout MUST stay `frontend/` and `backend/` (never create `src-tauri/`).
 - Keep all OS-specific Rust code inside `backend/src/platform/`.

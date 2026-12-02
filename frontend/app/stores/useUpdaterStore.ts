@@ -85,7 +85,7 @@ export const useUpdaterStore = create<UpdaterStoreState>((set, get) => ({
         });
         toast.info(
           "Desktop runtime required",
-          "Run EmbedBay via Tauri to check signed GitHub Releases.",
+          "Run Emvect via Tauri to check signed GitHub Releases.",
         );
       }
       return;
@@ -98,7 +98,7 @@ export const useUpdaterStore = create<UpdaterStoreState>((set, get) => ({
         });
         toast.info(
           "You are offline",
-          "Connect to the internet to check for EmbedBay updates.",
+          "Connect to the internet to check for Emvect updates.",
         );
       }
       return;
@@ -126,7 +126,7 @@ export const useUpdaterStore = create<UpdaterStoreState>((set, get) => ({
           set({
             phase: "ready",
             lastCheckedAt: checkedAt,
-            statusText: `EmbedBay v${availableUpdate.version} is downloaded and ready to install.`,
+            statusText: `Emvect v${availableUpdate.version} is downloaded and ready to install.`,
           });
         } else {
           if (availableUpdate) {
@@ -142,7 +142,7 @@ export const useUpdaterStore = create<UpdaterStoreState>((set, get) => ({
             totalBytes: 0,
             lastCheckedAt: checkedAt,
             error: null,
-            statusText: `EmbedBay v${next.version} is available (installed: v${next.currentVersion}).`,
+            statusText: `Emvect v${next.version} is available (installed: v${next.currentVersion}).`,
           });
           if (!silent) {
             toast.success(`Update v${next.version} available`);
@@ -180,7 +180,7 @@ export const useUpdaterStore = create<UpdaterStoreState>((set, get) => ({
           statusText: `You are running the latest version (v${currentVersion}).`,
         });
         if (!silent) {
-          toast.success("Up to date", "No newer EmbedBay release found.");
+          toast.success("Up to date", "No newer Emvect release found.");
         }
       }
     } catch (err: unknown) {
@@ -211,7 +211,7 @@ export const useUpdaterStore = create<UpdaterStoreState>((set, get) => ({
       downloadPercent: 0,
       downloadedBytes: 0,
       totalBytes: 0,
-      statusText: `Downloading EmbedBay v${availableUpdate.version}...`,
+      statusText: `Downloading Emvect v${availableUpdate.version}...`,
     });
 
     let total = 0;
@@ -250,7 +250,7 @@ export const useUpdaterStore = create<UpdaterStoreState>((set, get) => ({
         phase: "ready",
         downloadPercent: 100,
         promptOpen: true,
-        statusText: `EmbedBay v${availableUpdate.version} is downloaded and ready to install.`,
+        statusText: `Emvect v${availableUpdate.version} is downloaded and ready to install.`,
       });
     } catch (err: unknown) {
       const msg = formatUserError(err);
@@ -258,7 +258,7 @@ export const useUpdaterStore = create<UpdaterStoreState>((set, get) => ({
         phase: "available",
         downloadPercent: null,
         error: msg,
-        statusText: `EmbedBay v${availableUpdate.version} is available (installed: v${availableUpdate.currentVersion}).`,
+        statusText: `Emvect v${availableUpdate.version} is available (installed: v${availableUpdate.currentVersion}).`,
       });
       toast.error("Update download failed", msg);
     }
@@ -272,19 +272,19 @@ export const useUpdaterStore = create<UpdaterStoreState>((set, get) => ({
       phase: "installing",
       promptOpen: false,
       error: null,
-      statusText: `Installing EmbedBay v${availableUpdate.version} and restarting...`,
+      statusText: `Installing Emvect v${availableUpdate.version} and restarting...`,
     });
 
     try {
       await prepareAppUpdateRestart().catch(() => {});
       await availableUpdate.install({ restartAfterInstall: true });
-      toast.success("Update installed", "Restarting EmbedBay to finish update.");
+      toast.success("Update installed", "Restarting Emvect to finish update.");
     } catch (err: unknown) {
       const msg = formatUserError(err);
       set({
         phase: "ready",
         error: msg,
-        statusText: `EmbedBay v${availableUpdate.version} is downloaded and ready to install.`,
+        statusText: `Emvect v${availableUpdate.version} is downloaded and ready to install.`,
       });
       toast.error("Update install failed", msg);
     }

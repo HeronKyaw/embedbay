@@ -116,7 +116,7 @@ impl EngineProvider for MariaDbProvider {
 
         let my_ini = format!(
             concat!(
-                "# Managed by EmbedBay\n",
+                "# Managed by Emvect\n",
                 "[mysqld]\n",
                 "basedir={basedir}\n",
                 "datadir={datadir}\n",
@@ -162,6 +162,15 @@ impl EngineProvider for MariaDbProvider {
         instance: &InstanceRecord,
         _binary_path: &Path,
     ) -> Result<(), EngineError> {
+        let overrides: serde_json::Value =
+            serde_json::from_str(&instance.config_json).unwrap_or(serde_json::Value::Null);
+        let db_name = overrides
+            .get("database")
+            .and_then(|v| v.as_str())
+            .map(str::trim)
+            .filter(|s| !s.is_empty() && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '_'))
+            .unwrap_or("emvect");
+
         let host = connect_host(&instance.host);
         let url = format!("mysql://root@{}:{}/mysql", host, instance.port);
         let opts = Opts::from_url(&url)
@@ -171,10 +180,10 @@ impl EngineProvider for MariaDbProvider {
         for _ in 0..10 {
             match Conn::new(opts.clone()).await {
                 Ok(mut conn) => {
-                    conn.query_drop("CREATE DATABASE IF NOT EXISTS `embedbay`;")
+                    conn.query_drop(&format!("CREATE DATABASE IF NOT EXISTS `{}`;", db_name))
                         .await
                         .map_err(|e| {
-                            EngineError::Config(format!("CREATE DATABASE embedbay failed: {}", e))
+                            EngineError::Config(format!("CREATE DATABASE {} failed: {}", db_name, e))
                         })?;
                     let _ = conn.disconnect().await;
                     return Ok(());
@@ -186,8 +195,8 @@ impl EngineProvider for MariaDbProvider {
             }
         }
         Err(EngineError::Config(format!(
-            "Could not connect to MariaDB to initialize embedbay database: {}",
-            last_err
+            "Could not connect to MariaDB to initialize {} database: {}",
+            db_name, last_err
         )))
     }
 

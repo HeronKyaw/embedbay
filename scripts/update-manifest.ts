@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Fetch latest official release metadata & compute SHA-256 checksums
- * for EmbedBay's multi-OS native engine catalog (manifests/engines.json).
+ * for Emvect's multi-OS native engine catalog (manifests/engines.json).
  *
  * Supported desktop targets:
  *   - x86_64-pc-windows-msvc
@@ -85,7 +85,7 @@ async function fetchLatestRelease(
 ): Promise<GitHubRelease> {
   const headers: Record<string, string> = {
     Accept: "application/vnd.github+json",
-    "User-Agent": "EmbedBay-Manifest-Updater",
+    "User-Agent": "Emvect-Manifest-Updater",
   };
   if (process.env.GITHUB_TOKEN) {
     headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
@@ -158,7 +158,7 @@ async function computeSha256(
   url: string,
 ): Promise<{ sha256: string; sizeBytes: number }> {
   const res = await fetch(url, {
-    headers: { "User-Agent": "EmbedBay-Manifest-Updater" },
+    headers: { "User-Agent": "Emvect-Manifest-Updater" },
   });
   if (!res.ok || !res.body) {
     throw new Error(`Failed downloading ${url}: ${res.status}`);
@@ -260,7 +260,7 @@ async function fetchLatestMariaDb118(): Promise<{
   linuxUrl?: string;
 }> {
   const res = await fetch("https://downloads.mariadb.org/rest-api/mariadb/11.8/", {
-    headers: { "User-Agent": "EmbedBay-Manifest-Updater" },
+    headers: { "User-Agent": "Emvect-Manifest-Updater" },
   });
   if (res.ok) {
     const data = (await res.json()) as {

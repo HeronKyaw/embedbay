@@ -14,7 +14,7 @@ import {
   Search,
   Sparkles,
 } from "lucide-react";
-import { EmbedBayLogo } from "@/components/layout/EmbedBayLogo";
+import { EmvectLogo } from "@/components/layout/EmvectLogo";
 import { ThemePickerCards } from "@/components/settings/ThemePickerCards";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -186,7 +186,7 @@ export function OnboardingPage() {
                 className="onboard-stagger relative mb-5 rounded-3xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-4 shadow-xl"
                 style={{ animationDelay: "30ms" }}
               >
-                <EmbedBayLogo size={68} />
+                <EmvectLogo size={68} />
               </div>
 
               <div
@@ -194,7 +194,7 @@ export function OnboardingPage() {
                 style={{ animationDelay: "80ms" }}
               >
                 <Badge variant="accent" className="font-mono">
-                  EmbedBay v{appStatus?.app_version ?? "0.1.0"}
+                  Emvect v{appStatus?.app_version ?? "0.1.0"}
                 </Badge>
                 <Badge variant="default">Native Desktop Workbench</Badge>
               </div>
@@ -203,7 +203,7 @@ export function OnboardingPage() {
                 className="onboard-stagger mt-4 text-3xl font-semibold tracking-tight text-[var(--text-primary)] sm:text-4xl"
                 style={{ animationDelay: "130ms" }}
               >
-                Welcome to EmbedBay
+                Welcome to Emvect
               </h1>
 
               <p
@@ -317,7 +317,7 @@ export function OnboardingPage() {
                   Make It Feel Like Home
                 </h2>
                 <p className="mt-1.5 text-sm text-[var(--text-secondary)]">
-                  Choose your theme and how EmbedBay behaves when you close the
+                  Choose your theme and how Emvect behaves when you close the
                   window.
                 </p>
               </div>
@@ -373,7 +373,7 @@ export function OnboardingPage() {
                     <LogOut className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-secondary)]" />
                     <div>
                       <div className="text-xs font-semibold text-[var(--text-primary)]">
-                        Quit EmbedBay
+                        Quit Emvect
                       </div>
                       <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
                         Stop all running local databases and exit completely.
@@ -625,7 +625,7 @@ export function OnboardingPage() {
             </Button>
           ) : (
             <Button type="button" size="default" onClick={handleFinish}>
-              Launch EmbedBay
+              Launch Emvect
               <ArrowRight className="h-4 w-4" />
             </Button>
           )}

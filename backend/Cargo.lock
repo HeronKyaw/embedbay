@@ -1252,8 +1252,8 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4ef6b89e5b37196644d8796de5268852ff179b44e96276cf4290264843743bb7"
 
 [[package]]
-name = "embedbay"
-version = "0.2.0-beta.1"
+name = "emvect"
+version = "0.2.0-beta.2"
 dependencies = [
  "async-trait",
  "base64 0.22.1",

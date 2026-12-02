@@ -201,7 +201,7 @@ export function ActivityCenterButton({
                 No active downloads
               </div>
               <p className="mt-1 text-[11px] text-[var(--text-muted)]">
-                Engine binary downloads and EmbedBay app updates will appear here.
+                Engine binary downloads and Emvect app updates will appear here.
               </p>
             </div>
           ) : (
@@ -218,7 +218,7 @@ export function ActivityCenterButton({
                       }}
                       className="min-w-0 truncate text-left text-xs font-semibold text-[var(--text-primary)] hover:text-[var(--accent-primary)] cursor-pointer"
                     >
-                      EmbedBay v{appUpdate.version} (App Update)
+                      Emvect v{appUpdate.version} (App Update)
                     </button>
                     <span className="shrink-0 font-mono text-[10px] text-[var(--status-running)]">
                       {appUpdatePhase === "ready"

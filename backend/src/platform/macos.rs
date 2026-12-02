@@ -44,3 +44,7 @@ pub fn open_external_url(url: &str) -> Result<(), String> {
 pub fn keyring_backend_name() -> &'static str {
     "macOS Keychain"
 }
+
+pub fn migrate_legacy_autostart_registry() -> bool {
+    false
+}

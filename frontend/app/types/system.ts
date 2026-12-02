@@ -111,6 +111,33 @@ export interface DiagnosticsReport {
   paths: DiagnosticPaths;
 }
 
+export interface LegacyMigrationStatus {
+  pending: boolean;
+  legacy_dir: string;
+  target_dir: string;
+  instance_count: number;
+  engine_count: number;
+  remote_connection_count: number;
+  embedding_profile_count: number;
+}
+
+export interface MigrationProgressEvent {
+  step: number;
+  total_steps: number;
+  label: string;
+  detail: string;
+  status: "running" | "done" | "error";
+}
+
+export interface MigrationReport {
+  moved_entries: string[];
+  rewritten_engines: number;
+  rewritten_instances: number;
+  migrated_secrets: number;
+  autostart_migrated: boolean;
+  legacy_dir_removed: boolean;
+}
+
 export interface SwatchPreset {
   id: string;
   label: string;

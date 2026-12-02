@@ -3,6 +3,8 @@ import type {
   AppStatus,
   CloseBehavior,
   DiagnosticsReport,
+  LegacyMigrationStatus,
+  MigrationReport,
   PlatformInfo,
 } from "@/types/system";
 
@@ -30,14 +32,14 @@ export async function getPlatformInfo(): Promise<PlatformInfo> {
 export async function getAppStatus(): Promise<AppStatus> {
   if (!isTauriRuntime()) {
     return {
-      app_version: "0.1.0",
+      app_version: "0.2.0-beta.2",
       platform: {
         os: "browser",
         arch: "x86_64",
         target_triple: "browser-preview",
       },
-      data_dir: "%LOCALAPPDATA%\\com.embedbay.app",
-      db_path: "%LOCALAPPDATA%\\com.embedbay.app\\app.db",
+      data_dir: "%LOCALAPPDATA%\\com.emvect.app",
+      db_path: "%LOCALAPPDATA%\\com.emvect.app\\app.db",
       schema_version: 5,
       autostart_enabled: false,
       close_behavior: "tray",
@@ -105,7 +107,7 @@ export async function getDiagnostics(): Promise<DiagnosticsReport> {
         stored_secret_refs: 0,
       },
       manifest: {
-        path: "%LOCALAPPDATA%\\com.embedbay.app\\manifest.json",
+        path: "%LOCALAPPDATA%\\com.emvect.app\\manifest.json",
         schema_version: 1,
         updated_at: "-",
         engine_count: 0,
@@ -115,10 +117,10 @@ export async function getDiagnostics(): Promise<DiagnosticsReport> {
         stored_secret_refs: 0,
       },
       paths: {
-        data_dir: "%LOCALAPPDATA%\\com.embedbay.app",
-        db_path: "%LOCALAPPDATA%\\com.embedbay.app\\app.db",
-        bin_dir: "%LOCALAPPDATA%\\com.embedbay.app\\bin",
-        instances_dir: "%LOCALAPPDATA%\\com.embedbay.app\\instances",
+        data_dir: "%LOCALAPPDATA%\\com.emvect.app",
+        db_path: "%LOCALAPPDATA%\\com.emvect.app\\app.db",
+        bin_dir: "%LOCALAPPDATA%\\com.emvect.app\\bin",
+        instances_dir: "%LOCALAPPDATA%\\com.emvect.app\\instances",
       },
     };
   }
@@ -153,4 +155,28 @@ export async function fetchGitHubReleaseNotes(
 ): Promise<string | null> {
   if (!isTauriRuntime()) return null;
   return invoke<string | null>("fetch_github_release_notes", { version });
+}
+
+export async function getLegacyMigrationStatus(): Promise<LegacyMigrationStatus> {
+  if (!isTauriRuntime()) {
+    return {
+      pending: false,
+      legacy_dir: "",
+      target_dir: "",
+      instance_count: 0,
+      engine_count: 0,
+      remote_connection_count: 0,
+      embedding_profile_count: 0,
+    };
+  }
+  return invoke<LegacyMigrationStatus>("get_legacy_migration_status");
+}
+
+export async function runLegacyMigration(): Promise<MigrationReport> {
+  return invoke<MigrationReport>("run_legacy_migration");
+}
+
+export async function skipLegacyMigration(): Promise<void> {
+  if (!isTauriRuntime()) return;
+  return invoke<void>("skip_legacy_migration");
 }

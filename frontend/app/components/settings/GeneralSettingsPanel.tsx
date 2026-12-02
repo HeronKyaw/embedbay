@@ -32,7 +32,7 @@ export function GeneralSettingsPanel() {
       setAppStatus({ ...appStatus, autostart_enabled: confirmed });
       toast.success(
         confirmed
-          ? "EmbedBay will launch minimized to tray on OS startup"
+          ? "Emvect will launch minimized to tray on OS startup"
           : "Disabled OS boot autostart",
       );
     } catch (err: unknown) {
@@ -55,8 +55,8 @@ export function GeneralSettingsPanel() {
       setAppStatus({ ...appStatus, close_behavior: confirmed });
       toast.success(
         confirmed === "tray"
-          ? "Closing the window will minimize EmbedBay to the System Tray"
-          : "Closing the window will stop running databases and quit EmbedBay",
+          ? "Closing the window will minimize Emvect to the System Tray"
+          : "Closing the window will stop running databases and quit Emvect",
       );
     } catch (err: unknown) {
       toast.error(
@@ -105,7 +105,7 @@ export function GeneralSettingsPanel() {
           </h3>
         </div>
         <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
-          Defaults applied when launching EmbedBay, opening new tabs, or
+          Defaults applied when launching Emvect, opening new tabs, or
           creating local instances.
         </p>
 
@@ -119,7 +119,7 @@ export function GeneralSettingsPanel() {
                 Startup Workspace View
               </label>
               <p className="text-[11px] text-[var(--text-muted)]">
-                Initial screen shown when EmbedBay opens.
+                Initial screen shown when Emvect opens.
               </p>
             </div>
             <select
@@ -248,7 +248,7 @@ export function GeneralSettingsPanel() {
               </Badge>
             </div>
             <p className="mt-1 text-xs text-[var(--text-secondary)]">
-              Starts EmbedBay minimized to the System Tray (
+              Starts Emvect minimized to the System Tray (
               <code className="font-mono text-[11px]">--minimized</code>) so
               auto-start databases come online silently.
             </p>
@@ -330,7 +330,7 @@ export function GeneralSettingsPanel() {
               <LogOut className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-secondary)]" />
               <div className="min-w-0">
                 <div className="text-xs font-semibold text-[var(--text-primary)]">
-                  Quit EmbedBay
+                  Quit Emvect
                 </div>
                 <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
                   Gracefully stops all running local databases and exits the

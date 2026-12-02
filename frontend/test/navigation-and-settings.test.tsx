@@ -44,7 +44,7 @@ describe("Navigation, Onboarding, Command Palette & Settings", () => {
     const user = userEvent.setup();
     render(<App />);
 
-    expect(await screen.findByText(/Welcome to EmbedBay/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Welcome to Emvect/i)).toBeInTheDocument();
 
     // Step 0 -> 1 ("Get Started"), Steps 1..3 -> 4 ("Continue" x3)
     await user.click(screen.getByRole("button", { name: /Get Started/i }));
@@ -52,7 +52,7 @@ describe("Navigation, Onboarding, Command Palette & Settings", () => {
       await user.click(screen.getByRole("button", { name: /Continue/i }));
     }
 
-    await user.click(screen.getByRole("button", { name: /Launch EmbedBay/i }));
+    await user.click(screen.getByRole("button", { name: /Launch Emvect/i }));
 
     await waitFor(() => {
       expect(screen.getByLabelText("Primary Navigation")).toBeInTheDocument();
@@ -98,7 +98,7 @@ describe("Navigation, Onboarding, Command Palette & Settings", () => {
 
     // General tab: switch Close Behavior to Quit
     await user.click(
-      screen.getByRole("button", { name: /Quit EmbedBay/i }),
+      screen.getByRole("button", { name: /Quit Emvect/i }),
     );
     await waitFor(() => {
       expect(
@@ -189,7 +189,7 @@ describe("Navigation, Onboarding, Command Palette & Settings", () => {
           "## Bug Fixes",
           "- **Startup:** Fixed `tray.rs` retry on reboot.",
           "---",
-          "See [Policy](https://github.com/HeronKyaw/embedbay/blob/main/CODE_SIGNING_POLICY.md).",
+          "See [Policy](https://github.com/HeronKyaw/emvect/blob/main/CODE_SIGNING_POLICY.md).",
         ].join("\n")}
         onOpenLink={onOpenLink}
       />,
@@ -202,7 +202,7 @@ describe("Navigation, Onboarding, Command Palette & Settings", () => {
 
     await user.click(screen.getByRole("button", { name: "Policy" }));
     expect(onOpenLink).toHaveBeenCalledWith(
-      "https://github.com/HeronKyaw/embedbay/blob/main/CODE_SIGNING_POLICY.md",
+      "https://github.com/HeronKyaw/emvect/blob/main/CODE_SIGNING_POLICY.md",
     );
 
     expect(
@@ -230,7 +230,7 @@ describe("Navigation, Onboarding, Command Palette & Settings", () => {
     expect(
       screen.getByRole("status", { name: "Application Update Available" }),
     ).toBeInTheDocument();
-    expect(screen.getByText(/EmbedBay v0\.1\.2 is available/i)).toBeInTheDocument();
+    expect(screen.getByText(/Emvect v0\.1\.2 is available/i)).toBeInTheDocument();
     expect(screen.getByText(/Startup: Fixed tray launch on reboot\./i)).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "What's New" }));

@@ -1,3 +1,4 @@
+pub mod migration;
 pub mod models;
 pub mod repo;
 
@@ -128,6 +129,40 @@ impl Database {
             data_root,
             db_path,
         })
+    }
+
+    /// Initializes an in-memory SQLite placeholder without creating `<data_root>/app.db` on disk.
+    /// Used while waiting for the user to confirm or skip legacy EmbedBay → Emvect migration.
+    pub fn init_deferred(data_root: PathBuf) -> Result<Self, DbError> {
+        let db_path = data_root.join("app.db");
+        let mut conn = Connection::open_in_memory()?;
+        conn.execute_batch("PRAGMA foreign_keys = ON;")?;
+        Self::run_migrations(&mut conn)?;
+
+        Ok(Self {
+            conn: Mutex::new(conn),
+            data_root,
+            db_path,
+        })
+    }
+
+    /// Opens `<data_root>/app.db` on disk (creating directories and running pending migrations)
+    /// and swaps the active connection in place.
+    pub fn reload_from_disk(&self) -> Result<(), DbError> {
+        std::fs::create_dir_all(&self.data_root)?;
+        std::fs::create_dir_all(self.data_root.join("bin"))?;
+        std::fs::create_dir_all(self.data_root.join("instances"))?;
+
+        let mut new_conn = Connection::open(&self.db_path)?;
+        new_conn.execute_batch(
+            "PRAGMA journal_mode = WAL;\
+             PRAGMA foreign_keys = ON;",
+        )?;
+        Self::run_migrations(&mut new_conn)?;
+
+        let mut guard = self.conn.lock().map_err(|_| DbError::LockPoisoned)?;
+        *guard = new_conn;
+        Ok(())
     }
 
     pub fn data_root(&self) -> &Path {

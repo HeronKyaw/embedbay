@@ -1,7 +1,14 @@
 # Changelog
 
-All notable changes to EmbedBay are documented in this file.
+All notable changes to Emvect (formerly EmbedBay) are documented in this file.
 Release notes for each tagged build are automatically extracted from the matching version section below and included in both the GitHub Release and the in-app updater feed (`latest.json`).
+
+## v0.2.0-beta.2
+
+### Breaking Changes & Rebrand
+- **Renamed EmbedBay → Emvect (`com.emvect.app`):** Updated the application name, bundle identifier, executables, installers, and repository links to **Emvect** (`HeronKyaw/emvect`).
+- **Guided Full-Screen Migration from EmbedBay:** Existing EmbedBay users upgrading to Emvect are greeted with a full-screen confirmation and live progress screen that automatically moves `app.db`, downloaded engines (`bin/`), local vector database instances (`instances/`), and manifests from `com.embedbay.app` → `com.emvect.app`, rewrites stored paths, migrates OS Keyring credentials and Windows Startup registration, and cleans up the legacy folder on completion.
+- **New `emvect` Internal Database Naming:** Newly created DuckDB, SQLite-vec, LanceDB, MariaDB, SurrealDB, Elasticsearch, and OpenSearch instances use `emvect` metadata/namespace/cluster naming, while migrated EmbedBay instances automatically upgrade or preserve compatibility with zero data loss.
 
 ## v0.2.0-beta.1
 

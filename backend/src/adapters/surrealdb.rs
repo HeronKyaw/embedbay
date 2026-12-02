@@ -177,12 +177,29 @@ fn distance_to_score(dist: f32, metric: &str) -> f32 {
 }
 
 impl SurrealDbAdapter {
-    pub fn from_local(base_url: String, user: &str, pass: &str) -> Result<Self, AdapterError> {
+    pub fn from_local(
+        base_url: String,
+        user: &str,
+        pass: &str,
+        namespace: Option<&str>,
+    ) -> Result<Self, AdapterError> {
         let mut extra = HashMap::new();
-        extra.insert("namespace".to_string(), "embedbay".to_string());
+        let ns = namespace
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .unwrap_or("emvect");
+        extra.insert("namespace".to_string(), ns.to_string());
         extra.insert("database".to_string(), "default".to_string());
         let creds = format!("{}:{}", user, pass);
         Self::new(base_url, "basic".to_string(), Some(creds), extra)
+    }
+
+    fn meta_table(&self) -> &'static str {
+        if self.namespace == "embedbay" {
+            "_embedbay_collections"
+        } else {
+            "_emvect_collections"
+        }
     }
 
     pub fn new(
@@ -216,7 +233,7 @@ impl SurrealDbAdapter {
             .get("namespace")
             .cloned()
             .filter(|s| !s.trim().is_empty())
-            .unwrap_or_else(|| "embedbay".to_string());
+            .unwrap_or_else(|| "emvect".to_string());
         let database = extra
             .get("database")
             .cloned()
@@ -297,8 +314,9 @@ impl SurrealDbAdapter {
     }
 
     async fn read_collection_meta(&self, table: &str) -> (Option<usize>, String) {
+        let meta_table = self.meta_table();
         let sql = format!(
-            "SELECT dimensions, distance_metric FROM _embedbay_collections WHERE name = {};",
+            "SELECT dimensions, distance_metric FROM {meta_table} WHERE name = {};",
             sql_str_lit(table)
         );
         if let Ok(res) = self.exec_sql(&sql).await {
@@ -368,8 +386,11 @@ impl VectorDbAdapter for SurrealDbAdapter {
     }
 
     async fn list_collections(&self) -> Result<Vec<CollectionSummary>, AdapterError> {
+        let meta_table = self.meta_table();
         let meta_res = self
-            .exec_sql("SELECT name, dimensions, distance_metric FROM _embedbay_collections;")
+            .exec_sql(&format!(
+                "SELECT name, dimensions, distance_metric FROM {meta_table};"
+            ))
             .await
             .unwrap_or_default();
 
@@ -492,13 +513,15 @@ impl VectorDbAdapter for SurrealDbAdapter {
             "dot" => "DOT",
             _ => "COSINE",
         };
+        let meta_table = self.meta_table();
         let sql = format!(
             concat!(
-                "DEFINE TABLE IF NOT EXISTS _embedbay_collections SCHEMALESS;\n",
+                "DEFINE TABLE IF NOT EXISTS {meta_table} SCHEMALESS;\n",
                 "DEFINE TABLE `{table}` SCHEMALESS;\n",
                 "DEFINE INDEX idx_vec_{table} ON TABLE `{table}` FIELDS vector HNSW DIMENSION {dims} DIST {dist} TYPE F32;\n",
-                "UPSERT _embedbay_collections:`{table}` CONTENT {{ name: {name_lit}, dimensions: {dims}, distance_metric: {metric_lit} }};"
+                "UPSERT {meta_table}:`{table}` CONTENT {{ name: {name_lit}, dimensions: {dims}, distance_metric: {metric_lit} }};"
             ),
+            meta_table = meta_table,
             table = table,
             dims = dims,
             dist = dist,
@@ -511,9 +534,11 @@ impl VectorDbAdapter for SurrealDbAdapter {
 
     async fn delete_collection(&self, collection: &str) -> Result<(), AdapterError> {
         let table = sanitize_surreal_ident(collection)?;
+        let meta_table = self.meta_table();
         let sql = format!(
-            "REMOVE TABLE IF EXISTS `{table}`; DELETE _embedbay_collections:`{table}`;",
-            table = table
+            "REMOVE TABLE IF EXISTS `{table}`; DELETE {meta_table}:`{table}`;",
+            table = table,
+            meta_table = meta_table
         );
         self.exec_sql(&sql).await?;
         Ok(())
@@ -780,6 +805,7 @@ mod tests {
             format!("http://127.0.0.1:{}", port),
             "root",
             "root",
+            None,
         )
         .expect("surreal");
 

@@ -298,8 +298,26 @@ impl DuckDbAdapter {
     }
 
     async fn ensure_meta_table(&self) -> Result<(), AdapterError> {
+        // Automatically migrate legacy EmbedBay metadata table if present.
+        let legacy = self
+            .run_sql_json(
+                "SELECT table_name FROM information_schema.tables WHERE table_name IN ('_embedbay_collections', '_emvect_collections');",
+            )
+            .await
+            .unwrap_or_default();
+        let has_legacy = legacy
+            .iter()
+            .any(|r| r.get("table_name").and_then(|v| v.as_str()) == Some("_embedbay_collections"));
+        let has_new = legacy
+            .iter()
+            .any(|r| r.get("table_name").and_then(|v| v.as_str()) == Some("_emvect_collections"));
+        if has_legacy && !has_new {
+            let _ = self
+                .run_sql_json("ALTER TABLE _embedbay_collections RENAME TO _emvect_collections;")
+                .await;
+        }
         self.run_sql_json(
-            "CREATE TABLE IF NOT EXISTS _embedbay_collections (
+            "CREATE TABLE IF NOT EXISTS _emvect_collections (
                 name VARCHAR PRIMARY KEY,
                 dimensions INTEGER NOT NULL,
                 distance_metric VARCHAR NOT NULL
@@ -313,7 +331,7 @@ impl DuckDbAdapter {
         self.ensure_meta_table().await?;
         let rows = self
             .run_sql_json(&format!(
-                "SELECT dimensions, distance_metric FROM _embedbay_collections WHERE name = {};",
+                "SELECT dimensions, distance_metric FROM _emvect_collections WHERE name = {};",
                 sql_quote(table)
             ))
             .await?;
@@ -363,7 +381,7 @@ impl VectorDbAdapter for DuckDbAdapter {
         self.ensure_meta_table().await?;
         let rows = self
             .run_sql_json(
-                "SELECT name, dimensions, distance_metric FROM _embedbay_collections ORDER BY name;",
+                "SELECT name, dimensions, distance_metric FROM _emvect_collections ORDER BY name;",
             )
             .await?;
         let mut out = Vec::with_capacity(rows.len());
@@ -460,7 +478,7 @@ impl VectorDbAdapter for DuckDbAdapter {
                 payload JSON,
                 embedding FLOAT[{dims}]
             );
-            INSERT INTO _embedbay_collections (name, dimensions, distance_metric)
+            INSERT INTO _emvect_collections (name, dimensions, distance_metric)
             VALUES ({name_q}, {dims}, {metric_q});",
             table = table,
             dims = dims,
@@ -492,7 +510,7 @@ impl VectorDbAdapter for DuckDbAdapter {
         self.ensure_meta_table().await?;
         self.run_sql_json(&format!(
             "DROP TABLE IF EXISTS \"{table}\";
-             DELETE FROM _embedbay_collections WHERE name = {q};",
+             DELETE FROM _emvect_collections WHERE name = {q};",
             table = table,
             q = sql_quote(&table)
         ))

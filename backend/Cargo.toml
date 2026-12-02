@@ -1,13 +1,13 @@
 [package]
-name = "embedbay"
-version = "0.2.0-beta.1"
+name = "emvect"
+version = "0.2.0-beta.2"
 description = "Local Vector DB Manager & Explorer"
-authors = ["EmbedBay"]
+authors = ["Emvect"]
 license = "MIT"
 edition = "2021"
 
 [lib]
-name = "embedbay_lib"
+name = "emvect_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

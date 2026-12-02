@@ -187,7 +187,7 @@ export function SettingsModal() {
             </div>
 
             <div className="hidden border-t border-[var(--border-subtle)] px-2 pt-3 md:flex items-center justify-between text-[11px] text-[var(--text-muted)]">
-              <span>EmbedBay</span>
+              <span>Emvect</span>
               <span className="font-mono">
                 v{appStatus?.app_version ?? "0.1.0"}
               </span>

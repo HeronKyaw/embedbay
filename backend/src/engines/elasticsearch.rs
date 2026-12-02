@@ -97,10 +97,16 @@ impl EngineProvider for ElasticsearchProvider {
             .clamp(256, 8192);
         let min_heap_mb = (heap_mb / 2).max(256);
 
-        let cluster_name = format!("embedbay-{}", instance.id);
+        let cluster_name = overrides
+            .get("cluster_name")
+            .and_then(|v| v.as_str())
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(ToOwned::to_owned)
+            .unwrap_or_else(|| format!("emvect-{}", instance.id));
         let config_yml = format!(
             concat!(
-                "# Managed by EmbedBay\n",
+                "# Managed by Emvect\n",
                 "cluster.name: \"{cluster_name}\"\n",
                 "node.name: \"node-1\"\n",
                 "discovery.type: single-node\n",

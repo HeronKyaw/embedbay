@@ -60,8 +60,8 @@ Root convenience scripts in `package.json`:
    ```
 
 Outputs are written to:
-- `backend/target/release/bundle/nsis/EmbedBay_<ver>_x64-setup.exe`
-- `backend/target/release/bundle/msi/EmbedBay_<ver>_x64_en-US.msi`
+- `backend/target/release/bundle/nsis/Emvect_<ver>_x64-setup.exe`
+- `backend/target/release/bundle/msi/Emvect_<ver>_x64_en-US.msi`
 
 ---
 

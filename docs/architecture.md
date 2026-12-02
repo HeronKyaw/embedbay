@@ -1,6 +1,6 @@
 # System Architecture
 
-EmbedBay uses a strict separation between the React frontend UI (`frontend/`) and the Rust/Tauri v2 backend (`backend/`), intentionally avoiding any `src-tauri/` directory.
+Emvect uses a strict separation between the React frontend UI (`frontend/`) and the Rust/Tauri v2 backend (`backend/`), intentionally avoiding any `src-tauri/` directory.
 
 ---
 
@@ -43,12 +43,12 @@ All Win32 process flags and console signal APIs live strictly in `backend/src/pl
 Default app data root on Windows (via Tauri `app_local_data_dir()`):
 
 ```text
-%LOCALAPPDATA%\com.embedbay.app\
+%LOCALAPPDATA%\com.emvect.app\
 ├── app.db                      # SQLite metadata registry (engines, instances, groups, tags, connection refs)
 ├── manifests\engines.json      # Writable cached engine catalog (seeded from bundled manifests/engines.json)
 ├── bin\<engine>\<version>\     # Extracted native binaries (plus extra archives such as pgsql\ vector.dll)
 └── instances\<instance-id>\    # Isolated config/, data/, logs/, snapshots/ per instance
 ```
 
-- **Keyring Secrets (`backend/src/platform/secrets.rs`):** Remote connection credentials and embedding profile API keys are saved under service `"com.embedbay.app"` in **Windows Credential Manager** via the Rust `keyring` crate. SQLite rows store only a non-sensitive `secret_ref` UUID/key.
+- **Keyring Secrets (`backend/src/platform/secrets.rs`):** Remote connection credentials and embedding profile API keys are saved under service `"com.emvect.app"` in **Windows Credential Manager** via the Rust `keyring` crate. SQLite rows store only a non-sensitive `secret_ref` UUID/key.
 - **Safe Backup / Restore (`backend/src/supervisor/backup.rs`):** Before zipping an instance's `data_dir`, running instances are stopped first so SQLite-backed Chroma and PostgreSQL WAL files remain consistent; restore validates every archive path against Zip-Slip traversal and keeps a temporary backup rollback copy until extraction succeeds.

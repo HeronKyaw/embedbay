@@ -13,9 +13,10 @@ use std::sync::atomic::Ordering;
 
 use serde::Serialize;
 use sysinfo::{CpuRefreshKind, RefreshKind, System};
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Emitter, State};
 use tauri_plugin_autostart::ManagerExt;
 
+use crate::db::migration::{self, LegacyMigrationStatus, MigrationProgressEvent, MigrationReport};
 use crate::db::{Database, SqliteDiagnostics};
 use crate::engines::manifest::ManifestDiagnostics;
 use crate::platform::{self, PlatformInfo};
@@ -105,7 +106,7 @@ pub fn resolve_allowed_open_path(db: &Database, requested: Option<&str>) -> Resu
         }
     }
 
-    Err("Access denied: path must reside inside EmbedBay data directory or a registered instance directory".to_string())
+    Err("Access denied: path must reside inside Emvect data directory or a registered instance directory".to_string())
 }
 
 #[tauri::command]
@@ -235,10 +236,10 @@ pub fn sanitize_release_tag(raw_version: &str) -> Result<String, String> {
 #[tauri::command]
 pub async fn fetch_github_release_notes(version: String) -> Result<Option<String>, String> {
     let tag = sanitize_release_tag(&version)?;
-    let url = format!("https://api.github.com/repos/HeronKyaw/embedbay/releases/tags/{tag}");
+    let url = format!("https://api.github.com/repos/HeronKyaw/emvect/releases/tags/{tag}");
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(5))
-        .user_agent(format!("EmbedBay/{}", env!("CARGO_PKG_VERSION")))
+        .user_agent(format!("Emvect/{}", env!("CARGO_PKG_VERSION")))
         .build()
         .map_err(|e| e.to_string())?;
 
@@ -265,6 +266,197 @@ pub async fn fetch_github_release_notes(version: String) -> Result<Option<String
         .map(ToOwned::to_owned);
 
     Ok(body)
+}
+
+#[tauri::command]
+pub fn get_legacy_migration_status(state: State<'_, AppState>) -> LegacyMigrationStatus {
+    if !state.pending_legacy_migration.load(Ordering::SeqCst) {
+        let target_dir = state.db.data_root();
+        let legacy_dir = migration::legacy_data_dir_for(target_dir).unwrap_or_default();
+        return LegacyMigrationStatus {
+            pending: false,
+            legacy_dir: legacy_dir.to_string_lossy().into_owned(),
+            target_dir: target_dir.to_string_lossy().into_owned(),
+            instance_count: 0,
+            engine_count: 0,
+            remote_connection_count: 0,
+            embedding_profile_count: 0,
+        };
+    }
+    migration::detect_legacy_migration(state.db.data_root())
+}
+
+#[tauri::command]
+pub async fn run_legacy_migration(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<MigrationReport, String> {
+    const TOTAL_STEPS: u8 = 5;
+    let target_dir = state.db.data_root().to_path_buf();
+    let legacy_dir = migration::legacy_data_dir_for(&target_dir)
+        .ok_or_else(|| "Unable to resolve legacy EmbedBay data directory.".to_string())?;
+
+    let emit_progress = |step: u8, label: &str, detail: &str, status: &str| {
+        let _ = app.emit(
+            "emvect://migration-progress",
+            MigrationProgressEvent {
+                step,
+                total_steps: TOTAL_STEPS,
+                label: label.to_string(),
+                detail: detail.to_string(),
+                status: status.to_string(),
+            },
+        );
+    };
+
+    // Step 1: Move local database, binaries, instances, and manifests
+    emit_progress(
+        1,
+        "Moving local databases & engine binaries",
+        "Transferring app.db, downloaded engines, and vector database instances to com.emvect.app...",
+        "running",
+    );
+    let legacy_dir_step1 = legacy_dir.clone();
+    let target_dir_step1 = target_dir.clone();
+    let moved_entries =
+        tokio::task::spawn_blocking(move || migration::move_legacy_entries(&legacy_dir_step1, &target_dir_step1))
+            .await
+            .map_err(|e| e.to_string())
+            .and_then(|r| r)
+            .map_err(|err| {
+                emit_progress(1, "Moving local databases & engine binaries", &err, "error");
+                err
+            })?;
+    emit_progress(
+        1,
+        "Moving local databases & engine binaries",
+        &format!("Moved {} data entries.", moved_entries.len()),
+        "done",
+    );
+
+    // Step 2: Reload SQLite database & rewrite stored path prefixes
+    emit_progress(
+        2,
+        "Updating database & instance paths",
+        "Opening migrated app.db and updating engine & instance paths...",
+        "running",
+    );
+    state.db.reload_from_disk().map_err(|e| {
+        let msg = format!("Failed to open migrated database: {}", e);
+        emit_progress(2, "Updating database & instance paths", &msg, "error");
+        msg
+    })?;
+    let (rewritten_engines, rewritten_instances) =
+        migration::rewrite_legacy_paths_in_db(&state.db, &legacy_dir, &target_dir).map_err(|e| {
+            let msg = format!("Failed to rewrite legacy paths in database: {}", e);
+            emit_progress(2, "Updating database & instance paths", &msg, "error");
+            msg
+        })?;
+    emit_progress(
+        2,
+        "Updating database & instance paths",
+        &format!(
+            "Updated {} engine path(s) and {} instance record(s).",
+            rewritten_engines, rewritten_instances
+        ),
+        "done",
+    );
+
+    // Step 3: Migrate OS keyring secrets
+    emit_progress(
+        3,
+        "Migrating saved API keys & credentials",
+        "Copying remote connection & embedding credentials to com.emvect.app...",
+        "running",
+    );
+    let db_for_secrets = std::sync::Arc::clone(&state.db);
+    let migrated_secrets =
+        tokio::task::spawn_blocking(move || migration::migrate_legacy_secrets(&db_for_secrets))
+            .await
+            .unwrap_or(0);
+    emit_progress(
+        3,
+        "Migrating saved API keys & credentials",
+        &format!("Migrated {} saved credential(s).", migrated_secrets),
+        "done",
+    );
+
+    // Step 4: Migrate Windows Startup registration & close behavior
+    emit_progress(
+        4,
+        "Updating OS startup & app preferences",
+        "Checking legacy startup registration and restoring preferences...",
+        "running",
+    );
+    let autostart_migrated = platform::migrate_legacy_autostart_registry();
+    if autostart_migrated {
+        let _ = app.autolaunch().enable();
+    }
+    let close_to_tray = state
+        .db
+        .get_app_setting("close_behavior")
+        .ok()
+        .flatten()
+        .as_deref()
+        != Some("quit");
+    state.close_to_tray.store(close_to_tray, Ordering::SeqCst);
+    emit_progress(
+        4,
+        "Updating OS startup & app preferences",
+        if autostart_migrated {
+            "Updated OS startup registration from EmbedBay to Emvect."
+        } else {
+            "Preferences restored."
+        },
+        "done",
+    );
+
+    // Step 5: Cleanup legacy folder & start auto-start services
+    emit_progress(
+        5,
+        "Finalizing & cleaning up legacy folder",
+        "Removing leftover com.embedbay.app folder and launching auto-start services...",
+        "running",
+    );
+    let legacy_dir_cleanup = legacy_dir.clone();
+    let legacy_dir_removed =
+        tokio::task::spawn_blocking(move || migration::cleanup_legacy_dir(&legacy_dir_cleanup))
+            .await
+            .unwrap_or(false);
+    state
+        .pending_legacy_migration
+        .store(false, Ordering::SeqCst);
+
+    let pm_boot = std::sync::Arc::clone(&state.process_manager);
+    let db_boot = std::sync::Arc::clone(&state.db);
+    tauri::async_runtime::spawn(async move {
+        crate::supervisor::autostart::run_autostart_sequence(pm_boot, db_boot).await;
+    });
+
+    emit_progress(
+        5,
+        "Finalizing & cleaning up legacy folder",
+        "Migration complete! Your Emvect workspace is ready.",
+        "done",
+    );
+
+    Ok(MigrationReport {
+        moved_entries,
+        rewritten_engines,
+        rewritten_instances,
+        migrated_secrets,
+        autostart_migrated,
+        legacy_dir_removed,
+    })
+}
+
+#[tauri::command]
+pub fn skip_legacy_migration(state: State<'_, AppState>) -> Result<(), String> {
+    state.db.reload_from_disk().map_err(|e| e.to_string())?;
+    state
+        .pending_legacy_migration
+        .store(false, Ordering::SeqCst);
+    Ok(())
 }
 
 #[tauri::command]

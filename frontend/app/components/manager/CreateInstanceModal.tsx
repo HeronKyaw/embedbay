@@ -614,7 +614,7 @@ export function CreateInstanceModal({
                     ? "Select or enter folder for vectors.db..."
                     : engineType === "duckdb"
                       ? "Select or enter folder for vectors.duckdb..."
-                      : "%LOCALAPPDATA%\\EmbedBay\\instances\\<id>\\data"
+                      : "%LOCALAPPDATA%\\Emvect\\instances\\<id>\\data"
               }
               className="h-8 flex-1 rounded-md border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-2.5 font-mono text-[11px] text-[var(--text-primary)] disabled:opacity-60 disabled:cursor-not-allowed focus:border-[var(--accent-primary)] focus:outline-none"
             />

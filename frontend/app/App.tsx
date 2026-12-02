@@ -14,6 +14,7 @@ import { UpdateBanner } from "@/components/layout/UpdateBanner";
 import { CreateInstanceModal } from "@/components/manager/CreateInstanceModal";
 import { EngineCatalog } from "@/components/manager/EngineCatalog";
 import { ServicesDashboard } from "@/components/manager/ServicesDashboard";
+import { LegacyMigrationScreen } from "@/components/onboarding/LegacyMigrationScreen";
 import { OnboardingPage } from "@/components/onboarding/OnboardingModal";
 import { SettingsModal } from "@/components/settings/SettingsView";
 import { UnusedEngineCleanupBanner } from "@/components/settings/StorageAndUpdatesPanels";
@@ -24,8 +25,10 @@ import { backupInstance, restoreInstance } from "@/ipc/instances";
 import {
   consumePendingOpenAbout,
   getAppStatus,
+  getLegacyMigrationStatus,
   isTauriRuntime,
 } from "@/ipc/system";
+import type { LegacyMigrationStatus } from "@/types/system";
 import { formatBytes } from "@/lib/format";
 import { useAppStore } from "@/stores/useAppStore";
 import {
@@ -89,6 +92,37 @@ export function App() {
   >(null);
   const [migrateSourceSchema, setMigrateSourceSchema] =
     React.useState<CollectionSchema | null>(null);
+  const [legacyMigration, setLegacyMigration] =
+    React.useState<LegacyMigrationStatus | null>(null);
+
+  const handleLegacyMigrationComplete = React.useCallback(
+    async (migrated: boolean) => {
+      setLegacyMigration(null);
+      if (migrated) {
+        useAppStore.getState().completeOnboarding();
+      } else if (!useAppStore.getState().onboardingCompleted) {
+        useAppStore.getState().setOnboardingOpen(true);
+      }
+      setStatusLoading(true);
+      try {
+        const status = await getAppStatus();
+        setAppStatus(status);
+        setStatusError(null);
+      } catch (err: unknown) {
+        setStatusError(err instanceof Error ? err.message : String(err));
+      } finally {
+        setStatusLoading(false);
+      }
+      await Promise.allSettled([refreshAll(), refreshConnectionsAndProfiles()]);
+    },
+    [
+      setAppStatus,
+      setStatusError,
+      setStatusLoading,
+      refreshAll,
+      refreshConnectionsAndProfiles,
+    ],
+  );
 
   React.useEffect(() => {
     let active = true;
@@ -96,13 +130,15 @@ export function App() {
     let unlistenOpenAbout: (() => void) | undefined;
 
     const dismissSplash = () => {
-      const splash = document.getElementById("embedbay-splash");
+      const splash = document.getElementById("emvect-splash");
       if (!splash) return;
       splash.classList.add("splash-hidden");
       removeSplashTimer = window.setTimeout(() => {
         splash.remove();
       }, 250);
     };
+
+    const migrationPromise = getLegacyMigrationStatus().catch(() => null);
 
     setStatusLoading(true);
     const statusPromise = getAppStatus()
@@ -124,7 +160,7 @@ export function App() {
       isTauriRuntime() && useAppStore.getState().onboardingCompleted
         ? statusPromise.then(() => {
             if (!active) return;
-            const ver = useAppStore.getState().appStatus?.app_version ?? "0.1.0";
+            const ver = useAppStore.getState().appStatus?.app_version ?? "0.2.0-beta.2";
             return useUpdaterStore
               .getState()
               .checkForUpdates(ver, { silent: true });
@@ -132,6 +168,7 @@ export function App() {
         : Promise.resolve();
 
     const bootstrapPromise = Promise.allSettled([
+      migrationPromise,
       statusPromise,
       refreshAll(),
       refreshConnectionsAndProfiles(),
@@ -141,9 +178,15 @@ export function App() {
       window.setTimeout(resolve, 1200);
     });
 
-    void Promise.race([bootstrapPromise, timeoutPromise]).then(() => {
+    void Promise.race([bootstrapPromise, timeoutPromise]).then(async () => {
+      if (!active) return;
+      const mig = await migrationPromise;
       if (!active) return;
       dismissSplash();
+      if (mig?.pending) {
+        setLegacyMigration(mig);
+        return;
+      }
       if (!useAppStore.getState().onboardingCompleted) {
         useAppStore.getState().setOnboardingOpen(true);
       } else if (isTauriRuntime()) {
@@ -158,7 +201,7 @@ export function App() {
     });
 
     if (isTauriRuntime()) {
-      void listen("embedbay://open-update-about", () => {
+      void listen("emvect://open-update-about", () => {
         if (!active) return;
         useAppStore.getState().openSettings("about");
       })
@@ -224,7 +267,7 @@ export function App() {
       const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
       const dest = await saveDialog({
         defaultPath: `${inst.name.replace(/\s+/g, "_")}-${stamp}.zip`,
-        filters: [{ name: "EmbedBay Backup Archive", extensions: ["zip"] }],
+        filters: [{ name: "Emvect Backup Archive", extensions: ["zip"] }],
       });
       if (!dest) return;
       toast.info(`Backing up "${inst.name}"...`, "Pausing service safely first.");
@@ -256,7 +299,7 @@ export function App() {
     try {
       const src = await openDialog({
         multiple: false,
-        filters: [{ name: "EmbedBay Backup Archive", extensions: ["zip"] }],
+        filters: [{ name: "Emvect Backup Archive", extensions: ["zip"] }],
       });
       if (typeof src !== "string") return;
       toast.info(`Restoring "${inst.name}"...`, "Replacing data directory safely.");
@@ -291,6 +334,19 @@ export function App() {
     }
     setTransferModalOpen(true);
   }, []);
+
+  if (legacyMigration?.pending) {
+    return (
+      <TooltipProvider>
+        <LegacyMigrationScreen
+          status={legacyMigration}
+          onComplete={(migrated) => {
+            void handleLegacyMigrationComplete(migrated);
+          }}
+        />
+      </TooltipProvider>
+    );
+  }
 
   return (
     <TooltipProvider>

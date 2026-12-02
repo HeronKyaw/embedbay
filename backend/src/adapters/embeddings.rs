@@ -78,7 +78,7 @@ pub async fn test_embedding_profile(
     api_key: Option<&str>,
 ) -> Result<EmbeddingTestResult, AdapterError> {
     let (vecs, latency_ms) =
-        embed_texts(profile, api_key, &[String::from("embedbay health check")]).await?;
+        embed_texts(profile, api_key, &[String::from("emvect health check")]).await?;
     let dimensions = vecs.first().map(|v| v.len()).unwrap_or(0);
     Ok(EmbeddingTestResult {
         ok: dimensions > 0,

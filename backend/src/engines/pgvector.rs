@@ -88,7 +88,7 @@ impl EngineProvider for PgVectorProvider {
         let unix_socket_line = String::new();
 
         let auto_conf = format!(
-            "# Managed by EmbedBay\n\
+            "# Managed by Emvect\n\
              listen_addresses = '{}'\n\
              port = {}\n\
              shared_buffers = '{}'\n\

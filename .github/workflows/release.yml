@@ -1,4 +1,4 @@
-name: Release EmbedBay (Windows, macOS & Linux)
+name: Release Emvect (Windows, macOS & Linux)
 
 on:
   push:
@@ -61,16 +61,16 @@ jobs:
 
           const isPrerelease = version.includes("-");
           const windowsDownload = isPrerelease
-            ? `- **Windows (\`x64\`):** \`EmbedBay_${version}_x64-setup.exe\` (NSIS, recommended per-user)`
-            : `- **Windows (\`x64\`):** \`EmbedBay_${version}_x64-setup.exe\` (NSIS, recommended per-user) or \`EmbedBay_${version}_x64_en-US.msi\` (WiX)`;
+            ? `- **Windows (\`x64\`):** \`Emvect_${version}_x64-setup.exe\` (NSIS, recommended per-user)`
+            : `- **Windows (\`x64\`):** \`Emvect_${version}_x64-setup.exe\` (NSIS, recommended per-user) or \`Emvect_${version}_x64_en-US.msi\` (WiX)`;
           const footer = [
             "---",
             "### Downloads",
             windowsDownload,
-            `- **macOS (Apple Silicon & Intel):** \`EmbedBay_${version}_aarch64.dmg\` (Apple Silicon) or \`EmbedBay_${version}_x64.dmg\` (Intel). Unsigned community build — after dragging to \`/Applications\`, run \`xattr -cr /Applications/EmbedBay.app\` once before first launch.`,
-            `- **Linux (\`x64\`):** \`EmbedBay_${version}_amd64.AppImage\` (universal — Fedora, Ubuntu, Arch, openSUSE), \`EmbedBay-${version}-1.x86_64.rpm\` (Fedora/RHEL), or \`EmbedBay_${version}_amd64.deb\` (Ubuntu/Debian).`,
+            `- **macOS (Apple Silicon & Intel):** \`Emvect_${version}_aarch64.dmg\` (Apple Silicon) or \`Emvect_${version}_x64.dmg\` (Intel). Unsigned community build — after dragging to \`/Applications\`, run \`xattr -cr /Applications/Emvect.app\` once before first launch.`,
+            `- **Linux (\`x64\`):** \`Emvect_${version}_amd64.AppImage\` (universal — Fedora, Ubuntu, Arch, openSUSE), \`Emvect-${version}-1.x86_64.rpm\` (Fedora/RHEL), or \`Emvect_${version}_amd64.deb\` (Ubuntu/Debian).`,
             "",
-            "In-app updates are Ed25519-verified; see [CODE_SIGNING_POLICY.md](https://github.com/HeronKyaw/embedbay/blob/main/CODE_SIGNING_POLICY.md).",
+            "In-app updates are Ed25519-verified; see [CODE_SIGNING_POLICY.md](https://github.com/HeronKyaw/emvect/blob/main/CODE_SIGNING_POLICY.md).",
           ].join("\n");
 
           const body = `${section}\n\n${footer}\n`;
@@ -175,7 +175,7 @@ jobs:
           projectPath: backend
           args: ${{ contains(github.ref_name, '-') && matrix.prerelease_tauri_args || matrix.tauri_args }}
           tagName: v__VERSION__
-          releaseName: "EmbedBay v__VERSION__"
+          releaseName: "Emvect v__VERSION__"
           releaseBody: ${{ needs.prepare-release-notes.outputs.body }}
           releaseDraft: true
           prerelease: ${{ contains(github.ref_name, '-') }}

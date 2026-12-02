@@ -1,6 +1,6 @@
 # Engines & Remote Adapters
 
-EmbedBay supports **Tier 1** locally managed or embedded engines and **Tier 2** remote vector databases through a shared `VectorDbAdapter` trait (`backend/src/adapters/mod.rs`).
+Emvect supports **Tier 1** locally managed or embedded engines and **Tier 2** remote vector databases through a shared `VectorDbAdapter` trait (`backend/src/adapters/mod.rs`).
 
 ---
 

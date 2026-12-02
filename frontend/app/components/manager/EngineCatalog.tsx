@@ -681,11 +681,11 @@ export function EngineCatalog({
       !(
         typeof window.history.state === "object" &&
         window.history.state !== null &&
-        (window.history.state as { embedbayStoreDetail?: boolean })
-          .embedbayStoreDetail
+        (window.history.state as { emvectStoreDetail?: boolean })
+          .emvectStoreDetail
       )
     ) {
-      window.history.pushState({ embedbayStoreDetail: true }, "");
+      window.history.pushState({ emvectStoreDetail: true }, "");
     }
 
     const isMac =

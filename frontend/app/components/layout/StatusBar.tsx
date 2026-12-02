@@ -537,11 +537,11 @@ export function StatusBar() {
         onOpenChange={(open) => {
           if (!open) deferInstall();
         }}
-        title={`EmbedBay v${appUpdate?.version ?? ""} Ready to Install`}
+        title={`Emvect v${appUpdate?.version ?? ""} Ready to Install`}
         description={
           runningCount > 0
             ? `The signed update finished downloading. ${runningCount} running database service(s) will be stopped safely before restarting, or you can install later from the top bar or Settings → About.`
-            : "The signed update finished downloading. Restart EmbedBay now to apply it, or install it later from the top bar or Settings → About."
+            : "The signed update finished downloading. Restart Emvect now to apply it, or install it later from the top bar or Settings → About."
         }
         icon={<Sparkles className="h-4 w-4 text-[var(--status-running)]" />}
         maxWidthClass="w-[440px]"

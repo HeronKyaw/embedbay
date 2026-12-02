@@ -1,6 +1,6 @@
-# EmbedBay Roadmap
+# Emvect Roadmap
 
-EmbedBay is a zero-Docker native vector database manager, runtime supervisor, and multi-engine explorer built with Tauri v2, Rust, and React 19.
+Emvect is a zero-Docker native vector database manager, runtime supervisor, and multi-engine explorer built with Tauri v2, Rust, and React 19.
 
 ---
 
@@ -23,7 +23,7 @@ EmbedBay is a zero-Docker native vector database manager, runtime supervisor, an
 - **Index & Schema Management:** Inspect, create, and drop Qdrant payload indexes and pgvector HNSW / IVFFlat indexes directly from the Explorer.
 
 > [!NOTE]
-> **Embedded LanceDB Format in v0.1:** Embedded LanceDB instances currently use EmbedBay's portable directory format (`data/records.jsonl` + `_embedbay_schema.json` + minimal `_versions/*.manifest`) ahead of native binary Arrow/Lance support in v0.2.
+> **Embedded LanceDB Format in v0.1:** Embedded LanceDB instances currently use Emvect's portable directory format (`data/records.jsonl` + `_embedbay_schema.json` + minimal `_versions/*.manifest`) ahead of native binary Arrow/Lance support in v0.2.
 
 ---
 

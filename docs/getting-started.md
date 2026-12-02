@@ -1,21 +1,21 @@
-# Getting Started with EmbedBay
+# Getting Started with Emvect
 
-This guide walks through installing EmbedBay on Windows and using its core workflows.
+This guide walks through installing Emvect on Windows and using its core workflows.
 
 ---
 
 ## 1. Installing on Windows
 
-EmbedBay ships in two standard Windows installer formats:
+Emvect ships in two standard Windows installer formats:
 
 | Installer | Filename | Recommended For |
 | --- | --- | --- |
-| **NSIS Setup (`.exe`)** | `EmbedBay_0.1.4_x64-setup.exe` | Individual developers. Installs per-user (`currentUser`, no UAC elevation required), supports upgrading over an existing running tray instance, and prompts on uninstall before removing local database files. |
-| **WiX Installer (`.msi`)** | `EmbedBay_0.1.4_x64_en-US.msi` | Enterprise / scripted deployments (`msiexec /i EmbedBay_0.1.4_x64_en-US.msi /qn`), stable in-place upgrades via fixed WiX UpgradeCode, and Group Policy distribution. |
+| **NSIS Setup (`.exe`)** | `Emvect_0.1.4_x64-setup.exe` | Individual developers. Installs per-user (`currentUser`, no UAC elevation required), supports upgrading over an existing running tray instance, and prompts on uninstall before removing local database files. |
+| **WiX Installer (`.msi`)** | `Emvect_0.1.4_x64_en-US.msi` | Enterprise / scripted deployments (`msiexec /i Emvect_0.1.4_x64_en-US.msi /qn`), stable in-place upgrades via fixed WiX UpgradeCode, and Group Policy distribution. |
 
 > **Windows SmartScreen Note:** Public community installers are currently unsigned. If Windows SmartScreen warns on first launch, click **More info → Run anyway** after checking the SHA-256 digest from the GitHub Release.
 
-> **WebView2 Note:** EmbedBay configures `downloadBootstrapper` in `backend/tauri.conf.json`. Windows 11 includes WebView2 out of the box; Windows 10 machines without WebView2 fetch the lightweight runtime automatically during installation.
+> **WebView2 Note:** Emvect configures `downloadBootstrapper` in `backend/tauri.conf.json`. Windows 11 includes WebView2 out of the box; Windows 10 machines without WebView2 fetch the lightweight runtime automatically during installation.
 
 ---
 
@@ -23,11 +23,11 @@ EmbedBay ships in two standard Windows installer formats:
 
 1. Open **Engine Store** (`store` in the left Activity Rail) and click any engine card to open its product page (or click **Install** directly to pick a version).
 2. Choose **Qdrant**, **Chroma**, **PostgreSQL + pgvector**, or **LanceDB (Embedded)** and confirm the version:
-   - Binary downloads stream directly into `%LOCALAPPDATA%\com.embedbay.app\bin\<engine>\<version>\` and are verified against SHA-256 checksums from `manifests/engines.json`.
+   - Binary downloads stream directly into `%LOCALAPPDATA%\com.emvect.app\bin\<engine>\<version>\` and are verified against SHA-256 checksums from `manifests/engines.json`.
    - Active downloads remain tracked in the bottom **StatusBar** (`Downloads` popover) even when switching pages, with **Pause**, **Resume**, and **Stop** controls.
    - **LanceDB (Embedded)** requires no download or background daemon; clicking **Enable Runtime** registers the built-in zero-RAM reader immediately.
 3. Click **Create Instance** (or switch to **Runtimes** -> **New Instance**):
-   - Give the instance a name, optional Group & color-coded Tags, host/port (EmbedBay automatically checks for port conflicts and suggests free ports), custom config overrides, boot **Auto-Start**, and an optional **Idle Auto-Stop** timeout in minutes.
+   - Give the instance a name, optional Group & color-coded Tags, host/port (Emvect automatically checks for port conflicts and suggests free ports), custom config overrides, boot **Auto-Start**, and an optional **Idle Auto-Stop** timeout in minutes.
 4. Click **Start** in **Runtimes** or the sidebar. Watch live stdout/stderr logs in the **Log Viewer** and live RAM/CPU telemetry badges.
 
 ---
@@ -38,7 +38,7 @@ EmbedBay ships in two standard Windows installer formats:
 - **Tags:** Assign color-coded pills from the 8 preset swatches and click tags in the top filter bar for instant sidebar filtering.
 - **System Tray & Autostart:**
   - Closing the main window (`X`) destroys the WebView2 UI process to reclaim frontend memory while all managed databases keep running in the System Tray.
-  - Enable **Autostart: Enabled** under **Settings** to launch `EmbedBay.exe --minimized` quietly into the tray on Windows sign-in.
+  - Enable **Autostart: Enabled** under **Settings** to launch `Emvect.exe --minimized` quietly into the tray on Windows sign-in.
   - Press `Ctrl+K` anywhere in the UI to open the **Command Palette** for fast navigation across views and connections.
 
 ---
@@ -70,4 +70,4 @@ EmbedBay ships in two standard Windows installer formats:
 
 - **Storage & Engine Cleanup:** Open **Settings** (or check the banner in **Engine Store**) to inspect disk usage per engine version and remove downloaded engine versions that are no longer referenced by any instance.
 - **Idle Auto-Stop:** Configure `idle_timeout_minutes` per instance so unused local daemons stop automatically after inactivity.
-- **Application Updates:** Click **Check for Updates** in **Settings -> Application Updates** to check GitHub Releases and install cryptographically signed updates in place without touching `%LOCALAPPDATA%\com.embedbay.app` instance data.
+- **Application Updates:** Click **Check for Updates** in **Settings -> Application Updates** to check GitHub Releases and install cryptographically signed updates in place without touching `%LOCALAPPDATA%\com.emvect.app` instance data.

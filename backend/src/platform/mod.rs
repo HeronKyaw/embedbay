@@ -138,6 +138,12 @@ pub fn keyring_backend_name() -> &'static str {
     os_impl::keyring_backend_name()
 }
 
+/// Migrates legacy Windows `EmbedBay` Run-key autostart entry if present.
+/// Returns `true` if a legacy autostart entry was found and removed.
+pub fn migrate_legacy_autostart_registry() -> bool {
+    os_impl::migrate_legacy_autostart_registry()
+}
+
 /// Shows a Windows toast notification that invokes `on_click` when activated by the user.
 #[cfg(target_os = "windows")]
 pub fn show_clickable_notification<F>(

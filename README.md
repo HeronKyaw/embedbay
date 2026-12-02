@@ -1,12 +1,12 @@
 <div align="center">
-  <img src="installer/icons/128x128.png" width="84" height="84" alt="EmbedBay logo" />
-  <h1>EmbedBay</h1>
+  <img src="installer/icons/128x128.png" width="84" height="84" alt="Emvect logo" />
+  <h1>Emvect</h1>
   <p><strong>Zero-Docker native vector database manager, runtime supervisor, and multi-engine explorer.</strong></p>
   <p>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="MIT License" /></a>
     <img src="https://img.shields.io/badge/Platform-Windows%20x64-0078D6.svg" alt="Platform: Windows x64" />
     <img src="https://img.shields.io/badge/Stack-Tauri%20v2%20%C2%B7%20Rust%20%C2%B7%20React%2019-14b8a6.svg" alt="Tauri v2, Rust, React 19" />
-    <a href="https://github.com/HeronKyaw/embedbay/releases"><img src="https://img.shields.io/github/v/release/HeronKyaw/embedbay?include_prereleases&label=Release" alt="Latest Release" /></a>
+    <a href="https://github.com/HeronKyaw/emvect/releases"><img src="https://img.shields.io/github/v/release/HeronKyaw/emvect?include_prereleases&label=Release" alt="Latest Release" /></a>
   </p>
   <p>
     <a href="#features">Features</a> ·
@@ -18,7 +18,7 @@
   </p>
 </div>
 
-EmbedBay installs, runs, monitors, and explores local and remote vector databases natively on Windows—without Docker Desktop or heavy Electron runtimes. Built with Tauri v2, Rust, and React 19, it stays local-first with zero telemetry and stores API credentials strictly in the OS keyring.
+Emvect installs, runs, monitors, and explores local and remote vector databases natively on Windows—without Docker Desktop or heavy Electron runtimes. Built with Tauri v2, Rust, and React 19, it stays local-first with zero telemetry and stores API credentials strictly in the OS keyring.
 
 ---
 
@@ -67,15 +67,15 @@ EmbedBay installs, runs, monitors, and explores local and remote vector database
 | **Milvus / Zilliz** | — | HTTP / HTTPS | — |
 | **Redis Stack** | — | Redis (`FT.SEARCH`) | — |
 
-> *Note: Embedded LanceDB uses EmbedBay's portable directory format (`records.jsonl`) in v0.1 ahead of native binary `.lance` / Arrow support in v0.2.*
+> *Note: Embedded LanceDB uses Emvect's portable directory format (`records.jsonl`) in v0.1 ahead of native binary `.lance` / Arrow support in v0.2.*
 
 ---
 
 ## Installation
 
-Download the latest Windows `x64` installer from [GitHub Releases](https://github.com/HeronKyaw/embedbay/releases):
-- **Recommended (Per-User):** `EmbedBay_<version>_x64-setup.exe` (NSIS installer, no admin prompt required)
-- **Enterprise / MSI:** `EmbedBay_<version>_x64_en-US.msi` (WiX installer)
+Download the latest Windows `x64` installer from [GitHub Releases](https://github.com/HeronKyaw/emvect/releases):
+- **Recommended (Per-User):** `Emvect_<version>_x64-setup.exe` (NSIS installer, no admin prompt required)
+- **Enterprise / MSI:** `Emvect_<version>_x64_en-US.msi` (WiX installer)
 
 Requires Windows 10/11 (`x86_64`) and Microsoft Edge WebView2 Runtime (pre-installed on Windows 11). See the [Getting Started Guide](docs/getting-started.md) for your first database setup.
 
@@ -100,7 +100,7 @@ npm run backend:test
 npm run frontend:test
 npm run frontend:build
 
-# Run real Windows desktop E2E tests (requires built backend/target/debug/embedbay.exe)
+# Run real Windows desktop E2E tests (requires built backend/target/debug/emvect.exe)
 npm run e2e
 ```
 
@@ -108,7 +108,7 @@ npm run e2e
 <summary>Repository Structure</summary>
 
 ```text
-embedbay/
+emvect/
 ├── frontend/                   # React 19 + TypeScript + Tailwind v4 UI
 ├── backend/                    # Tauri v2 + Rust core (supervisors, adapters, analytics, commands)
 ├── manifests/engines.json      # Engine download URLs, sizes, and SHA-256 checksums
@@ -136,7 +136,7 @@ See [ROADMAP.md](ROADMAP.md) for the full milestone breakdown.
 
 | Guide | Covers |
 | --- | --- |
-| [Getting Started](docs/getting-started.md) | Installing EmbedBay, launching your first engine, searching, visualizing, and backups |
+| [Getting Started](docs/getting-started.md) | Installing Emvect, launching your first engine, searching, visualizing, and backups |
 | [System Architecture](docs/architecture.md) | Platform isolation, process supervision, SQLite + Keyring storage, and analytics |
 | [Engines & Remote Adapters](docs/engines-and-adapters.md) | Tier 1 local binaries, embedded engines, Tier 2 remote connections, and manifest updates |
 | [Developer Guide](docs/development.md) | Toolchain setup, testing conventions, theme tokens, and unsigned local builds |
@@ -147,5 +147,5 @@ See [ROADMAP.md](ROADMAP.md) for the full milestone breakdown.
 ## License, Privacy & Release Integrity
 
 - **License:** Released under the [MIT License](LICENSE).
-- **Privacy:** Zero telemetry, analytics, or crash reporting. Data is stored locally under `%LOCALAPPDATA%\com.embedbay.app`, and secrets stay in Windows Credential Manager (`keyring`). See [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md) for full details.
+- **Privacy:** Zero telemetry, analytics, or crash reporting. Data is stored locally under `%LOCALAPPDATA%\com.emvect.app`, and secrets stay in Windows Credential Manager (`keyring`). See [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md) for full details.
 - **Integrity:** Official Windows installers are built directly from tagged commits in GitHub Actions; in-app updates are Ed25519-verified, and Engine Store binaries are SHA-256-verified.

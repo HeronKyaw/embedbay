@@ -147,7 +147,7 @@ impl LanceDbAdapter {
         meta.version += 1;
         let meta_json =
             serde_json::to_string_pretty(meta).map_err(|e| AdapterError::Api(e.to_string()))?;
-        fs::write(table_dir.join("_embedbay_schema.json"), meta_json)
+        fs::write(table_dir.join("_emvect_schema.json"), meta_json)
             .map_err(|e| AdapterError::Api(e.to_string()))?;
 
         // Emit minimal Lance protobuf manifest so _versions/*.manifest stays present
@@ -159,9 +159,16 @@ impl LanceDbAdapter {
     }
 
     fn read_table_meta(&self, table_dir: &Path) -> LanceCollectionMeta {
-        let schema_file = table_dir.join("_embedbay_schema.json");
+        let schema_file = table_dir.join("_emvect_schema.json");
         if let Ok(raw) = fs::read_to_string(&schema_file) {
             if let Ok(meta) = serde_json::from_str::<LanceCollectionMeta>(&raw) {
+                return meta;
+            }
+        }
+        let legacy_file = table_dir.join("_embedbay_schema.json");
+        if let Ok(raw) = fs::read_to_string(&legacy_file) {
+            if let Ok(meta) = serde_json::from_str::<LanceCollectionMeta>(&raw) {
+                let _ = fs::rename(&legacy_file, &schema_file);
                 return meta;
             }
         }

@@ -192,7 +192,7 @@ export function createDefaultMockState(): MockBackendState {
         engine_type: "qdrant",
         version: "1.20.2",
         target_triple: "x86_64-pc-windows-msvc",
-        binary_path: "C:\\Users\\qa\\AppData\\Local\\com.embedbay.app\\bin\\qdrant\\1.20.2\\qdrant.exe",
+        binary_path: "C:\\Users\\qa\\AppData\\Local\\com.emvect.app\\bin\\qdrant\\1.20.2\\qdrant.exe",
         sha256: "7a5290b9ef1b204b250a1626ddafec58",
         installed_at: now - 3600,
         last_used_at: now - 60,
@@ -222,7 +222,7 @@ export function createDefaultMockState(): MockBackendState {
         host: "127.0.0.1",
         port: 6333,
         grpc_port: 6334,
-        data_dir: "C:\\Users\\qa\\AppData\\Local\\com.embedbay.app\\instances\\inst-qdrant-1\\data",
+        data_dir: "C:\\Users\\qa\\AppData\\Local\\com.emvect.app\\instances\\inst-qdrant-1\\data",
         config_json: "{}",
         auto_start: false,
         idle_timeout_minutes: 0,
@@ -345,7 +345,7 @@ export function createDefaultMockState(): MockBackendState {
         {
           id: "rec-1",
           payload: { category: "guide", source: "architecture.md" },
-          document: "EmbedBay separates React UI and Rust backend.",
+          document: "Emvect separates React UI and Rust backend.",
           vector: [0.1, 0.2, 0.3, 0.4],
           score: null,
         },
@@ -359,7 +359,7 @@ export function createDefaultMockState(): MockBackendState {
         {
           id: "rec-3",
           payload: { category: "release", source: "CHANGELOG.md" },
-          document: "EmbedBay v0.1.0 initial release.",
+          document: "Emvect v0.1.0 initial release.",
           vector: [0.2, 0.8, 0.1, 0.1],
           score: null,
         },
@@ -394,7 +394,7 @@ export function resetAppStores(options?: { onboardingCompleted?: boolean }) {
   if (typeof window !== "undefined") {
     window.localStorage.clear();
     if (options?.onboardingCompleted !== false) {
-      window.localStorage.setItem("embedbay-onboarding-completed", "true");
+      window.localStorage.setItem("emvect-onboarding-completed", "true");
     }
   }
 
@@ -497,6 +497,27 @@ export function setupTauriMocks(
           arch: "x86_64",
           target_triple: "x86_64-pc-windows-msvc",
         };
+      case "get_legacy_migration_status":
+        return {
+          pending: false,
+          legacy_dir: "C:\\Users\\qa\\AppData\\Local\\com.emvect.app",
+          target_dir: "C:\\Users\\qa\\AppData\\Local\\com.emvect.app",
+          instance_count: 0,
+          engine_count: 0,
+          remote_connection_count: 0,
+          embedding_profile_count: 0,
+        };
+      case "run_legacy_migration":
+        return {
+          moved_entries: ["app.db", "bin", "instances"],
+          rewritten_engines: 1,
+          rewritten_instances: 1,
+          migrated_secrets: 0,
+          autostart_migrated: false,
+          legacy_dir_removed: true,
+        };
+      case "skip_legacy_migration":
+        return null;
       case "get_app_status":
         return {
           app_version: "0.1.0",
@@ -505,8 +526,8 @@ export function setupTauriMocks(
             arch: "x86_64",
             target_triple: "x86_64-pc-windows-msvc",
           },
-          data_dir: "C:\\Users\\qa\\AppData\\Local\\com.embedbay.app",
-          db_path: "C:\\Users\\qa\\AppData\\Local\\com.embedbay.app\\app.db",
+          data_dir: "C:\\Users\\qa\\AppData\\Local\\com.emvect.app",
+          db_path: "C:\\Users\\qa\\AppData\\Local\\com.emvect.app\\app.db",
           schema_version: 5,
           autostart_enabled: state.autostartEnabled,
           close_behavior: state.closeBehavior,
@@ -556,7 +577,7 @@ export function setupTauriMocks(
             stored_secret_refs: 1,
           },
           manifest: {
-            path: "C:\\Users\\qa\\AppData\\Local\\com.embedbay.app\\manifests\\engines.json",
+            path: "C:\\Users\\qa\\AppData\\Local\\com.emvect.app\\manifests\\engines.json",
             schema_version: 1,
             updated_at: "2026-11-26T11:00:00Z",
             engine_count: state.catalog.length,
@@ -566,11 +587,11 @@ export function setupTauriMocks(
             stored_secret_refs: 1,
           },
           paths: {
-            data_dir: "C:\\Users\\qa\\AppData\\Local\\com.embedbay.app",
-            db_path: "C:\\Users\\qa\\AppData\\Local\\com.embedbay.app\\app.db",
-            bin_dir: "C:\\Users\\qa\\AppData\\Local\\com.embedbay.app\\bin",
+            data_dir: "C:\\Users\\qa\\AppData\\Local\\com.emvect.app",
+            db_path: "C:\\Users\\qa\\AppData\\Local\\com.emvect.app\\app.db",
+            bin_dir: "C:\\Users\\qa\\AppData\\Local\\com.emvect.app\\bin",
             instances_dir:
-              "C:\\Users\\qa\\AppData\\Local\\com.embedbay.app\\instances",
+              "C:\\Users\\qa\\AppData\\Local\\com.emvect.app\\instances",
           },
         };
       case "open_data_path":
@@ -627,7 +648,7 @@ export function setupTauriMocks(
           engine_type: engineType,
           version,
           target_triple: "x86_64-pc-windows-msvc",
-          binary_path: `C:\\Users\\qa\\AppData\\Local\\com.embedbay.app\\bin\\${engineType}\\${version}\\${engineType}.exe`,
+          binary_path: `C:\\Users\\qa\\AppData\\Local\\com.emvect.app\\bin\\${engineType}\\${version}\\${engineType}.exe`,
           sha256: "mocksha256",
           installed_at: Math.floor(Date.now() / 1000),
           last_used_at: null,
@@ -692,7 +713,7 @@ export function setupTauriMocks(
       }
       case "get_storage_usage":
         return {
-          data_root: "C:\\Users\\qa\\AppData\\Local\\com.embedbay.app",
+          data_root: "C:\\Users\\qa\\AppData\\Local\\com.emvect.app",
           total_engine_bytes: 32545356,
           unused_engine_bytes: 0,
           unused_engine_count: 0,
@@ -744,7 +765,7 @@ export function setupTauriMocks(
           grpc_port: (p.grpc_port as number | null) ?? null,
           data_dir: String(
             p.data_dir ??
-              `C:\\Users\\qa\\AppData\\Local\\com.embedbay.app\\instances\\${id}\\data`,
+              `C:\\Users\\qa\\AppData\\Local\\com.emvect.app\\instances\\${id}\\data`,
           ),
           config_json: String(p.config_json ?? "{}"),
           auto_start: Boolean(p.auto_start ?? false),

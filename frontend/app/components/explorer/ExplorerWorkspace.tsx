@@ -74,7 +74,7 @@ function isBackGuardState(state: unknown): boolean {
   return (
     typeof state === "object" &&
     state !== null &&
-    (state as { embedbayBackGuard?: unknown }).embedbayBackGuard === true
+    (state as { emvectBackGuard?: unknown }).emvectBackGuard === true
   );
 }
 
@@ -86,7 +86,7 @@ function pushBackGuard(): void {
     typeof window.history.state === "object" && window.history.state !== null
       ? (window.history.state as Record<string, unknown>)
       : {};
-  window.history.pushState({ ...baseState, embedbayBackGuard: true }, "");
+  window.history.pushState({ ...baseState, emvectBackGuard: true }, "");
 }
 
 function CollectionTabPane({

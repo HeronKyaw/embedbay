@@ -979,7 +979,7 @@ export function ExplorerHome({
         title="Delete Remote Connection"
         description={
           pendingDeleteRemote
-            ? `Remove "${pendingDeleteRemote.name}" (${pendingDeleteRemote.endpoint_url}) from EmbedBay? Your remote database and its data will not be affected.`
+            ? `Remove "${pendingDeleteRemote.name}" (${pendingDeleteRemote.endpoint_url}) from Emvect? Your remote database and its data will not be affected.`
             : undefined
         }
         maxWidthClass="w-[420px]"

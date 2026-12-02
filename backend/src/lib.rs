@@ -38,6 +38,7 @@ pub struct AppState {
     pub uninstalling_engines: Arc<Mutex<HashSet<String>>>,
     pub is_quitting: AtomicBool,
     pub close_to_tray: AtomicBool,
+    pub pending_legacy_migration: AtomicBool,
     pub started_at: std::time::Instant,
 }
 
@@ -65,10 +66,16 @@ pub fn run() {
                 .map_err(|e| -> Box<dyn std::error::Error> { Box::new(e) })?;
 
             let data_dir = app.path().app_local_data_dir()?;
-            let db = Arc::new(
+            let legacy_status = db::migration::detect_legacy_migration(&data_dir);
+            let pending_legacy_migration = legacy_status.pending;
+
+            let db = Arc::new(if pending_legacy_migration {
+                Database::init_deferred(data_dir.clone())
+                    .map_err(|e| -> Box<dyn std::error::Error> { Box::new(e) })?
+            } else {
                 Database::init(data_dir.clone())
-                    .map_err(|e| -> Box<dyn std::error::Error> { Box::new(e) })?,
-            );
+                    .map_err(|e| -> Box<dyn std::error::Error> { Box::new(e) })?
+            });
             let manifest = Arc::new(
                 ManifestService::load_or_init(&data_dir)
                     .map_err(|e| -> Box<dyn std::error::Error> { e.into() })?,
@@ -83,11 +90,13 @@ pub fn run() {
                 pm_bg.spawn_background_monitors().await;
             });
 
-            let pm_boot = Arc::clone(&process_manager);
-            let db_boot = Arc::clone(&db);
-            tauri::async_runtime::spawn(async move {
-                supervisor::autostart::run_autostart_sequence(pm_boot, db_boot).await;
-            });
+            if !pending_legacy_migration {
+                let pm_boot = Arc::clone(&process_manager);
+                let db_boot = Arc::clone(&db);
+                tauri::async_runtime::spawn(async move {
+                    supervisor::autostart::run_autostart_sequence(pm_boot, db_boot).await;
+                });
+            }
 
             let close_to_tray = db
                 .get_app_setting("close_behavior")
@@ -116,25 +125,30 @@ pub fn run() {
                 uninstalling_engines: Arc::new(Mutex::new(HashSet::new())),
                 is_quitting: AtomicBool::new(false),
                 close_to_tray: AtomicBool::new(close_to_tray),
+                pending_legacy_migration: AtomicBool::new(pending_legacy_migration),
                 started_at: std::time::Instant::now(),
             });
 
             // Re-register autostart on each launch so the entry always points at the
             // current executable (survives updates/moves) and includes --minimized.
+            // Also migrate any stale Windows EmbedBay Run entry when not waiting on migration UI.
             {
                 use tauri_plugin_autostart::ManagerExt;
                 let launcher = app.autolaunch();
-                if launcher.is_enabled().unwrap_or(false) {
+                let migrated_autostart =
+                    !pending_legacy_migration && platform::migrate_legacy_autostart_registry();
+                if migrated_autostart || launcher.is_enabled().unwrap_or(false) {
                     let _ = launcher.enable();
                 }
             }
 
+            let force_open_window = force_show_after_update || pending_legacy_migration;
             supervisor::tray::setup_tray_with_retry(
                 app.handle(),
-                start_minimized && !force_show_after_update,
+                start_minimized && !force_open_window,
             );
 
-            if !start_minimized || force_show_after_update {
+            if !start_minimized || force_open_window {
                 supervisor::tray::open_or_focus_main_window(app.handle())?;
             } else {
                 #[cfg(desktop)]
@@ -155,9 +169,9 @@ pub fn run() {
                             return;
                         };
 
-                        if let Some(tray) = handle_bg.tray_by_id("embedbay-tray") {
+                        if let Some(tray) = handle_bg.tray_by_id("emvect-tray") {
                             let _ = tray.set_tooltip(Some(format!(
-                                "EmbedBay — Update v{} available",
+                                "Emvect — Update v{} available",
                                 update.version
                             )));
                         }
@@ -172,9 +186,9 @@ pub fn run() {
                             == Some(update.version.as_str());
 
                         if !already_notified {
-                            let title = format!("EmbedBay v{} is available", update.version);
+                            let title = format!("Emvect v{} is available", update.version);
                             let body =
-                                "Click to open EmbedBay, view What's New, and update.";
+                                "Click to open Emvect, view What's New, and update.";
 
                             #[cfg(target_os = "windows")]
                             {
@@ -194,7 +208,7 @@ pub fn run() {
                                             }
                                             let _ =
                                                 supervisor::tray::open_or_focus_main_window(&h);
-                                            let _ = h.emit("embedbay://open-update-about", ());
+                                            let _ = h.emit("emvect://open-update-about", ());
                                         });
                                     },
                                 );
@@ -224,6 +238,9 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::get_platform_info,
             commands::get_app_status,
+            commands::get_legacy_migration_status,
+            commands::run_legacy_migration,
+            commands::skip_legacy_migration,
             commands::get_autostart_enabled,
             commands::set_autostart_enabled,
             commands::set_close_behavior,
@@ -313,7 +330,7 @@ pub fn run() {
             commands::ingest::ingest_documents,
         ])
         .build(tauri::generate_context!())
-        .expect("error while building EmbedBay Tauri application");
+        .expect("error while building Emvect Tauri application");
 
     app.run(|app_handle, event| {
         #[cfg(target_os = "macos")]
@@ -333,7 +350,7 @@ pub fn run() {
                 if !is_quitting {
                     if state.close_to_tray.load(Ordering::SeqCst) {
                         // Destroy-on-close: closing the WebView frees UI memory while keeping the
-                        // Rust supervisor running in the System Tray until "Quit EmbedBay" is chosen.
+                        // Rust supervisor running in the System Tray until "Quit Emvect" is chosen.
                         api.prevent_exit();
                     } else {
                         // Quit mode: prevent immediate abrupt exit so managed DBs stop gracefully first.

@@ -369,7 +369,7 @@ export function CommandPalette() {
             <Sparkles className="h-3.5 w-3.5 text-[var(--status-running)]" />
             <span>
               {availableUpdate && updatePhase === "ready"
-                ? `Install & Restart EmbedBay v${availableUpdate.version}`
+                ? `Install & Restart Emvect v${availableUpdate.version}`
                 : availableUpdate
                   ? `View Update v${availableUpdate.version} (What's New)`
                   : "Check for Updates"}
@@ -430,8 +430,8 @@ export function CommandPalette() {
             <Power className="h-3.5 w-3.5 text-[var(--status-running)]" />
             <span>
               {appStatus?.autostart_enabled
-                ? "Disable Launch EmbedBay on OS Startup"
-                : "Enable Launch EmbedBay on OS Startup"}
+                ? "Disable Launch Emvect on OS Startup"
+                : "Enable Launch Emvect on OS Startup"}
             </span>
             <CommandShortcut>--minimized</CommandShortcut>
           </CommandItem>
