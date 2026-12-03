@@ -57,7 +57,13 @@ Ensure the version in `package.json`, `frontend/package.json`, `backend/Cargo.to
 
 ## 4. Installer Customization Details
 
+- **Branded 2× HiDPI Theme Assets (`scripts/generate-installer-assets.ps1`):**
+  - Generates 2× HiDPI 24-bit Windows BMP assets styled for crisp white/light Windows installer dialogs with Emvect's Deep Harbor Charcoal (`#090C12` / `#10151F`) and Bay Teal (`#14B8A6` / `#38BDF8`) brand accents from `frontend/app/styles/theme.css` and `installer/icons/icon.png`:
+    - `installer/windows/nsis/sidebar.bmp` (328×628) & `installer/windows/nsis/header.bmp` (300×114)
+    - `installer/windows/wix/dialog.bmp` (986×624) & `installer/windows/wix/banner.bmp` (986×116)
+  - Re-run `powershell -ExecutionPolicy Bypass -File scripts/generate-installer-assets.ps1` whenever the app icon or theme colors change.
 - **NSIS Hooks (`installer/windows/nsis/hooks.nsh`):**
+  - Enables `FitControl` HiDPI bitmap scaling and right-aligned header branding (`MUI_HEADERIMAGE_RIGHT`) on Tauri's standard light MUI2 installer dialogs.
   - `NSIS_HOOK_PREINSTALL` terminates any background tray `Emvect.exe` process before overwriting files during interactive/silent upgrades.
   - `NSIS_HOOK_PREUNINSTALL` skips prompts when running silently (`IfSilent keepData`) and otherwise prompts users whether to keep or delete `%LOCALAPPDATA%\com.emvect.app` and `%LOCALAPPDATA%\Emvect`.
 - **WiX Fragment (`installer/windows/wix/emvect-registry.wxs`):**

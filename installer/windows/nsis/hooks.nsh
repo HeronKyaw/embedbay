@@ -1,6 +1,12 @@
 ; Emvect NSIS installer hooks
 ; Referenced from backend/tauri.conf.json via bundle.windows.nsis.installerHooks
 
+; Crisp 2x HiDPI bitmap scaling & right-aligned brand badge on standard light MUI2 dialogs
+!define MUI_WELCOMEFINISHPAGE_BITMAP_STRETCH FitControl
+!define MUI_HEADERIMAGE_BITMAP_STRETCH FitControl
+!define MUI_HEADERIMAGE_UNBITMAP_STRETCH FitControl
+!define MUI_HEADERIMAGE_RIGHT
+
 !macro NSIS_HOOK_PREINSTALL
   ; Gracefully close any running Emvect or legacy EmbedBay tray instances before overwriting binaries
   nsExec::ExecToStack 'taskkill /F /IM Emvect.exe'

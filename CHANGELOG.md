@@ -3,6 +3,12 @@
 All notable changes to Emvect (formerly EmbedBay) are documented in this file.
 Release notes for each tagged build are automatically extracted from the matching version section below and included in both the GitHub Release and the in-app updater feed (`latest.json`).
 
+## v0.2.0-beta.2
+
+### What's New
+- **Create Collection Guidance & Smart Presets:** Added quick numeric dimension pills (`384`, `768`, `1024`, `1536`, `3072`), an inline **From profile…** Embedding Profile matcher (auto-filled from your default profile), a 3-option **Distance Metric** selector (`Cosine`, `Dot Product`, `Euclidean (L2)`) with live contextual explanations, engine-specific dynamic-dimension notices for Chroma/Weaviate, and a collapsible **"Guide: What should I pick?"** cheat sheet with clickable model-dimension rows.
+- **Branded 2× HiDPI Windows Installer Assets:** Added `scripts/generate-installer-assets.ps1` and updated NSIS/WiX installer branding assets (`sidebar.bmp`, `header.bmp`, `dialog.bmp`, `banner.bmp`) with HiDPI `FitControl` scaling and right-aligned header branding.
+
 ## v0.2.0-beta.1
 
 ### Breaking Changes & Rebrand

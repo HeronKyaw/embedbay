@@ -1,8 +1,10 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "@/App";
+import { CreateCollectionModal } from "@/components/explorer/CrudModal";
 import { useAppStore } from "@/stores/useAppStore";
+import { useTabsStore } from "@/stores/useTabsStore";
 import { useTransferStore } from "@/stores/useTransferStore";
 import {
   createDefaultMockState,
@@ -340,5 +342,129 @@ describe("Vector Explorer, Read-Only Guard, Search Playground & Visualizer", () 
       expect(screen.getAllByText(/Running in background/i)).toHaveLength(1);
     });
     useTransferStore.getState().clearJob();
+  });
+});
+
+describe("CreateCollectionModal guidance & presets", () => {
+  let state: MockBackendState;
+
+  beforeEach(() => {
+    state = createDefaultMockState();
+    setupTauriMocks(state);
+    resetAppStores({ onboardingCompleted: true });
+  });
+
+  it("falls back to 384d + Cosine, supports preset chips, metric switching, and quick guide", async () => {
+    const user = userEvent.setup();
+    const onCreated = vi.fn();
+    const onOpenChange = vi.fn();
+
+    render(
+      <CreateCollectionModal
+        open={true}
+        onOpenChange={onOpenChange}
+        target={{ kind: "local_instance", instance_id: "inst-qdrant-1" }}
+        engineType="qdrant"
+        onCreated={onCreated}
+      />,
+    );
+
+    const dimsInput = screen.getByLabelText("Dimensions") as HTMLInputElement;
+    expect(dimsInput.value).toBe("384");
+    expect(
+      screen.getByText(/Measures the angle between vectors regardless of length/i),
+    ).toBeInTheDocument();
+
+    // Pick 1536 preset chip (no model-name clutter in main form)
+    await user.click(screen.getByRole("button", { name: "1536" }));
+    expect(dimsInput.value).toBe("1536");
+    expect(screen.queryByText(/text-embedding-3-small/i)).not.toBeInTheDocument();
+
+    // Switch metric to Dot Product and verify inline explanation updates
+    await user.click(screen.getByRole("radio", { name: /Dot Product/i }));
+    expect(
+      screen.getByText(/Fastest equivalent to Cosine when vectors are unit-normalized/i),
+    ).toBeInTheDocument();
+
+    // Toggle collapsible Quick Guide — model examples live inside the guide
+    const guideBtn = screen.getByRole("button", {
+      name: /Guide: What should I pick\?/i,
+    });
+    expect(guideBtn).toHaveAttribute("aria-expanded", "false");
+    await user.click(guideBtn);
+    expect(guideBtn).toHaveAttribute("aria-expanded", "true");
+    expect(
+      screen.getByText(/1\. Dimensions = your embedding model/i),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/text-embedding-3-small/i)).toBeInTheDocument();
+
+    // Fill name and submit
+    await user.type(screen.getByLabelText("Collection Name"), "kb_openai");
+    await user.click(screen.getByRole("button", { name: /^Create Collection$/i }));
+
+    await waitFor(() => {
+      const call = state.calls.find((c) => c.cmd === "create_collection");
+      expect(call).toBeDefined();
+      expect(call?.args.request).toMatchObject({
+        name: "kb_openai",
+        dimensions: 1536,
+        distance_metric: "dot",
+      });
+    });
+    expect(onCreated).toHaveBeenCalledWith("kb_openai");
+  });
+
+  it("pre-fills dimensions from default Embedding Profile and shows dynamic-dimension hint for Chroma", async () => {
+    const user = userEvent.setup();
+    useTabsStore.setState({
+      embeddingProfiles: [
+        {
+          id: "prof-openai",
+          name: "OpenAI Small",
+          provider: "openai_compatible",
+          model_name: "text-embedding-3-small",
+          base_url: "https://api.openai.com/v1",
+          dimensions: 1536,
+          secret_ref: "sec-1",
+        },
+        {
+          id: "prof-nomic",
+          name: "Ollama Nomic",
+          provider: "ollama",
+          model_name: "nomic-embed-text",
+          base_url: "http://127.0.0.1:11434",
+          dimensions: 768,
+          secret_ref: null,
+        },
+      ],
+    });
+    useAppStore.getState().updatePreferences({
+      defaultEmbeddingProfileId: "prof-openai",
+    });
+
+    render(
+      <CreateCollectionModal
+        open={true}
+        onOpenChange={() => {}}
+        target={{ kind: "local_instance", instance_id: "inst-qdrant-1" }}
+        engineType="chroma"
+        onCreated={() => {}}
+      />,
+    );
+
+    const dimsInput = screen.getByLabelText("Dimensions") as HTMLInputElement;
+    expect(dimsInput.value).toBe("1536");
+    const profileSelect = screen.getByLabelText(
+      "Match embedding profile",
+    ) as HTMLSelectElement;
+    expect(profileSelect.value).toBe("prof-openai");
+    expect(
+      screen.getByText(/infers dimensions automatically from the first inserted vector/i),
+    ).toBeInTheDocument();
+
+    // Selecting another saved embedding profile updates dimensions
+    await user.selectOptions(profileSelect, "prof-nomic");
+    expect(dimsInput.value).toBe("768");
+    expect(profileSelect.value).toBe("prof-nomic");
   });
 });

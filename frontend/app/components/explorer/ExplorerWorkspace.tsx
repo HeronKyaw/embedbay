@@ -1681,6 +1681,7 @@ export function ExplorerWorkspace({
         open={createColOpen}
         onOpenChange={setCreateColOpen}
         target={resolvedConnection?.target ?? null}
+        engineType={resolvedConnection?.engineType}
         onCreated={(colName) => {
           if (!resolvedConnection) return;
           void refreshConnectionCollections(
