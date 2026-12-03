@@ -1,9 +1,12 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
   AppStatus,
+  AppUpdateInfo,
   CloseBehavior,
   DiagnosticsReport,
   PlatformInfo,
+  UpdateChannel,
+  UpdateChannelStatus,
 } from "@/types/system";
 
 declare global {
@@ -41,6 +44,8 @@ export async function getAppStatus(): Promise<AppStatus> {
       schema_version: 5,
       autostart_enabled: false,
       close_behavior: "tray",
+      update_channel: "stable",
+      prerelease_tnc_accepted_at: null,
     };
   }
   return invoke<AppStatus>("get_app_status");
@@ -153,4 +158,42 @@ export async function fetchGitHubReleaseNotes(
 ): Promise<string | null> {
   if (!isTauriRuntime()) return null;
   return invoke<string | null>("fetch_github_release_notes", { version });
+}
+
+export async function setUpdateChannel(
+  channel: UpdateChannel,
+  acceptedTncVersion?: string | null,
+): Promise<UpdateChannelStatus> {
+  if (!isTauriRuntime()) {
+    return {
+      update_channel: channel,
+      prerelease_tnc_accepted_version:
+        channel === "prerelease" ? (acceptedTncVersion ?? "1.0") : null,
+      prerelease_tnc_accepted_at:
+        channel === "prerelease" ? String(Math.floor(Date.now() / 1000)) : null,
+    };
+  }
+  return invoke<UpdateChannelStatus>("set_update_channel", {
+    channel,
+    acceptedTncVersion: acceptedTncVersion ?? null,
+  });
+}
+
+export async function checkForAppUpdate(
+  timeoutMs?: number,
+): Promise<AppUpdateInfo | null> {
+  if (!isTauriRuntime()) return null;
+  return invoke<AppUpdateInfo | null>("check_for_app_update", {
+    timeoutMs: timeoutMs ?? null,
+  });
+}
+
+export async function downloadAppUpdate(): Promise<void> {
+  if (!isTauriRuntime()) return;
+  return invoke<void>("download_app_update");
+}
+
+export async function installAppUpdate(): Promise<void> {
+  if (!isTauriRuntime()) return;
+  return invoke<void>("install_app_update");
 }

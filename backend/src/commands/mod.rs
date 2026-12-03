@@ -7,6 +7,7 @@ pub mod ingest;
 pub mod instances;
 pub mod search_meta;
 pub mod transfer;
+pub mod updater;
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
@@ -30,6 +31,8 @@ pub struct AppStatus {
     pub schema_version: i64,
     pub autostart_enabled: bool,
     pub close_behavior: String,
+    pub update_channel: String,
+    pub prerelease_tnc_accepted_at: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -168,6 +171,12 @@ pub fn get_app_status(
     } else {
         "quit".to_string()
     };
+    let update_channel = updater::read_update_channel(&state.db);
+    let prerelease_tnc_accepted_at = state
+        .db
+        .get_app_setting(updater::PRERELEASE_TNC_ACCEPTED_AT_KEY)
+        .ok()
+        .flatten();
 
     Ok(AppStatus {
         app_version: env!("CARGO_PKG_VERSION").to_string(),
@@ -177,6 +186,8 @@ pub fn get_app_status(
         schema_version,
         autostart_enabled,
         close_behavior,
+        update_channel,
+        prerelease_tnc_accepted_at,
     })
 }
 
@@ -235,7 +246,7 @@ pub fn sanitize_release_tag(raw_version: &str) -> Result<String, String> {
 #[tauri::command]
 pub async fn fetch_github_release_notes(version: String) -> Result<Option<String>, String> {
     let tag = sanitize_release_tag(&version)?;
-    let url = format!("https://api.github.com/repos/HeronKyaw/embedbay/releases/tags/{tag}");
+    let url = format!("https://api.github.com/repos/HeronKyaw/emvect/releases/tags/{tag}");
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(5))
         .user_agent(format!("EmbedBay/{}", env!("CARGO_PKG_VERSION")))

@@ -1,6 +1,27 @@
 export type ThemeMode = "light" | "dark" | "system";
 export type ResolvedTheme = "light" | "dark";
 export type CloseBehavior = "tray" | "quit";
+export type UpdateChannel = "stable" | "prerelease";
+
+export interface UpdateChannelStatus {
+  update_channel: UpdateChannel;
+  prerelease_tnc_accepted_version: string | null;
+  prerelease_tnc_accepted_at: string | null;
+}
+
+export interface AppUpdateInfo {
+  version: string;
+  current_version: string;
+  date: string | null;
+  body: string | null;
+  is_prerelease: boolean;
+  channel: UpdateChannel;
+}
+
+export type UpdateDownloadProgressEvent =
+  | { event: "started"; content_length: number | null }
+  | { event: "progress"; chunk_length: number }
+  | { event: "finished" };
 
 export type ActivitySection = "explorer" | "runtimes" | "store" | "migrations";
 
@@ -25,6 +46,8 @@ export interface AppStatus {
   schema_version: number;
   autostart_enabled: boolean;
   close_behavior: CloseBehavior;
+  update_channel: UpdateChannel;
+  prerelease_tnc_accepted_at: string | null;
 }
 
 export interface WorkspacePreferences {

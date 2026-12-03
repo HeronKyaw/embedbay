@@ -5,6 +5,7 @@ import {
   Compass,
   DownloadCloud,
   ExternalLink,
+  FlaskConical,
   Loader2,
   RefreshCw,
   RotateCw,
@@ -12,11 +13,13 @@ import {
   Sparkles,
 } from "lucide-react";
 import { EmbedBayLogo } from "@/components/layout/EmbedBayLogo";
+import { PrereleaseTncModal } from "@/components/settings/PrereleaseTncModal";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
-import { openExternalUrl } from "@/ipc/system";
+import { openExternalUrl, setUpdateChannel } from "@/ipc/system";
 import { formatBytes } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import { useAppStore } from "@/stores/useAppStore";
 import { useUpdaterStore } from "@/stores/useUpdaterStore";
 
@@ -229,9 +232,17 @@ export function ReleaseNotesContent({
 
 export function AboutUpdatesPanel() {
   const appStatus = useAppStore((s) => s.appStatus);
+  const statusLoading = useAppStore((s) => s.statusLoading);
+  const setAppStatus = useAppStore((s) => s.setAppStatus);
   const setSettingsOpen = useAppStore((s) => s.setSettingsOpen);
   const setOnboardingOpen = useAppStore((s) => s.setOnboardingOpen);
   const currentVersion = appStatus?.app_version ?? "0.1.0";
+  const prereleaseEnabled = appStatus?.update_channel === "prerelease";
+  const runningPrereleaseBuild = currentVersion.includes("-");
+
+  const [tncModalOpen, setTncModalOpen] = React.useState(false);
+  const [tncReadOnly, setTncReadOnly] = React.useState(false);
+  const [channelBusy, setChannelBusy] = React.useState(false);
 
   const availableUpdate = useUpdaterStore((s) => s.availableUpdate);
   const releaseNotes = useUpdaterStore((s) => s.releaseNotes);
@@ -247,6 +258,7 @@ export function AboutUpdatesPanel() {
   const installDownloadedUpdate = useUpdaterStore(
     (s) => s.installDownloadedUpdate,
   );
+  const resetAvailableUpdate = useUpdaterStore((s) => s.resetAvailableUpdate);
 
   React.useEffect(() => {
     if (lastCheckedAt === null && phase === "idle") {
@@ -270,6 +282,75 @@ export function AboutUpdatesPanel() {
         "Unable to open link",
         err instanceof Error ? err.message : String(err),
       );
+    }
+  };
+
+  const handleTogglePrerelease = async () => {
+    if (channelBusy || statusLoading || downloadingUpdate || installingUpdate) {
+      return;
+    }
+    if (!prereleaseEnabled) {
+      setTncReadOnly(false);
+      setTncModalOpen(true);
+      return;
+    }
+
+    setChannelBusy(true);
+    try {
+      const confirmed = await setUpdateChannel("stable");
+      if (appStatus) {
+        setAppStatus({
+          ...appStatus,
+          update_channel: confirmed.update_channel,
+          prerelease_tnc_accepted_at: confirmed.prerelease_tnc_accepted_at,
+        });
+      }
+      if (availableUpdate?.is_prerelease) {
+        resetAvailableUpdate(
+          "Switched back to the Stable release channel.",
+        );
+      }
+      toast.info(
+        "Switched to Stable updates",
+        runningPrereleaseBuild
+          ? "You will rejoin Stable on the next stable release."
+          : "You will only receive stable releases.",
+      );
+      void checkForUpdates(currentVersion, { silent: true });
+    } catch (err: unknown) {
+      toast.error(
+        "Failed to switch update channel",
+        err instanceof Error ? err.message : String(err),
+      );
+    } finally {
+      setChannelBusy(false);
+    }
+  };
+
+  const handleAcceptPrereleaseTnc = async (tncVersion: string) => {
+    setChannelBusy(true);
+    try {
+      const confirmed = await setUpdateChannel("prerelease", tncVersion);
+      if (appStatus) {
+        setAppStatus({
+          ...appStatus,
+          update_channel: confirmed.update_channel,
+          prerelease_tnc_accepted_at: confirmed.prerelease_tnc_accepted_at,
+        });
+      }
+      setTncModalOpen(false);
+      toast.success(
+        "Pre-release updates enabled",
+        "Checking for the latest pre-release build...",
+      );
+      void checkForUpdates(currentVersion);
+    } catch (err: unknown) {
+      toast.error(
+        "Failed to enable pre-release updates",
+        err instanceof Error ? err.message : String(err),
+      );
+    } finally {
+      setChannelBusy(false);
     }
   };
 
@@ -413,19 +494,26 @@ export function AboutUpdatesPanel() {
         {availableUpdate && (
           <div className="mt-3 rounded-lg border border-[var(--status-running)]/30 bg-[var(--status-running)]/10 p-3.5 text-xs">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 font-semibold text-[var(--status-running)]">
+              <div className="flex flex-wrap items-center gap-1.5 font-semibold text-[var(--status-running)]">
                 <Sparkles className="h-3.5 w-3.5" />
-                {readyToInstall
-                  ? `EmbedBay v${availableUpdate.version} downloaded — ready to install`
-                  : downloadingUpdate
-                    ? `Downloading EmbedBay v${availableUpdate.version}...`
-                    : `Release v${availableUpdate.version} available`}
+                <span>
+                  {readyToInstall
+                    ? `v${availableUpdate.version} downloaded — ready to install`
+                    : downloadingUpdate
+                      ? `Downloading v${availableUpdate.version}...`
+                      : `Release v${availableUpdate.version} available`}
+                </span>
+                {availableUpdate.is_prerelease && (
+                  <Badge variant="warning" className="text-[10px]">
+                    Pre-release
+                  </Badge>
+                )}
               </div>
               <button
                 type="button"
                 onClick={() =>
                   void handleOpenLink(
-                    `https://github.com/HeronKyaw/embedbay/releases/tag/v${availableUpdate.version}`,
+                    `https://github.com/HeronKyaw/emvect/releases/tag/v${availableUpdate.version}`,
                   )
                 }
                 className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)] cursor-pointer"
@@ -459,7 +547,85 @@ export function AboutUpdatesPanel() {
             keyring credentials.
           </div>
         )}
+
+        {/* Pre-release Channel Opt-in */}
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-4 border-t border-[var(--border-subtle)] pt-4">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <FlaskConical className="h-3.5 w-3.5 text-[var(--status-starting)]" />
+              <h4 className="text-xs font-semibold text-[var(--text-primary)]">
+                Try Pre-release Versions
+              </h4>
+              <Badge
+                variant={prereleaseEnabled ? "warning" : "default"}
+                className="text-[10px]"
+              >
+                {prereleaseEnabled ? "Pre-release" : "Stable"}
+              </Badge>
+            </div>
+            <p className="mt-1 text-[11px] text-[var(--text-secondary)]">
+              Receive early beta and release-candidate builds before they ship
+              to Stable.{" "}
+              {prereleaseEnabled && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTncReadOnly(true);
+                    setTncModalOpen(true);
+                  }}
+                  className="font-medium text-[var(--accent-primary)] underline decoration-[var(--accent-primary)]/40 underline-offset-2 transition-colors hover:text-[var(--accent-primary-hover)] cursor-pointer"
+                >
+                  View Terms
+                </button>
+              )}
+            </p>
+            {!prereleaseEnabled && runningPrereleaseBuild && (
+              <p className="mt-1 text-[11px] text-[var(--text-muted)]">
+                You are currently running v{currentVersion}. You will rejoin
+                Stable automatically on the next stable release.
+              </p>
+            )}
+          </div>
+
+          <button
+            type="button"
+            role="switch"
+            aria-checked={prereleaseEnabled}
+            aria-label="Toggle Pre-release Updates"
+            disabled={
+              channelBusy ||
+              statusLoading ||
+              downloadingUpdate ||
+              installingUpdate
+            }
+            onClick={() => void handleTogglePrerelease()}
+            className={cn(
+              "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] disabled:pointer-events-none disabled:opacity-50 cursor-pointer",
+              prereleaseEnabled
+                ? "border-[var(--status-starting)] bg-[var(--status-starting)]"
+                : "border-[var(--border-strong)] bg-[var(--bg-canvas)]",
+            )}
+          >
+            <span
+              className={cn(
+                "inline-block h-4 w-4 transform rounded-full transition-transform",
+                prereleaseEnabled
+                  ? "translate-x-6 bg-slate-950"
+                  : "translate-x-1 bg-[var(--text-muted)]",
+              )}
+            />
+          </button>
+        </div>
       </section>
+
+      <PrereleaseTncModal
+        open={tncModalOpen}
+        onOpenChange={setTncModalOpen}
+        onAccept={handleAcceptPrereleaseTnc}
+        busy={channelBusy}
+        readOnly={tncReadOnly}
+        appName="EmbedBay"
+      />
 
       {/* Project & Support Links */}
       <section className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">

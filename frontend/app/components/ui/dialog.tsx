@@ -36,14 +36,17 @@ export function Dialog({
   return (
     <dialog
       ref={ref}
-      onClose={() => {
+      onClose={(e) => {
+        e.stopPropagation();
         if (open) onOpenChange(false);
       }}
       onCancel={(e) => {
+        e.stopPropagation();
         e.preventDefault();
         onOpenChange(false);
       }}
       onMouseDown={(e) => {
+        e.stopPropagation();
         if (e.target === ref.current) {
           onOpenChange(false);
         }

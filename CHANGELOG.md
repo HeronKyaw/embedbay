@@ -3,6 +3,15 @@
 All notable changes to EmbedBay are documented in this file.
 Release notes for each tagged build are automatically extracted from the matching version section below and included in both the GitHub Release and the in-app updater feed (`latest.json`).
 
+## v0.1.5
+
+### What's New
+- **Opt-In Pre-release Updates Channel & Terms & Conditions:** Added a **Try Pre-release Versions** toggle in **Settings → About → Software Updates** gated behind an explicit **Pre-release Program Terms & Conditions** dialog. Opting in dynamically resolves the highest signed SemVer release (including `-beta` and `-rc` builds) from `HeronKyaw/emvect` with full Ed25519 signature verification, displays a **Pre-release** badge in the update banner and About panel, and persists your channel preference and T&C acceptance across upgrades.
+- **Channel-Aware Background Tray Updates:** Minimized-to-tray background update checks now respect your selected Stable or Pre-release update channel.
+
+### Bug Fixes
+- **Nested Dialog Close Isolation:** Stopped nested `<dialog>` close/cancel events from bubbling to outer modal dialogs such as Settings.
+
 ## v0.1.4
 
 ### What's New
