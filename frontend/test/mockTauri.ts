@@ -29,7 +29,11 @@ import type {
   StorageUsageSummary,
   Tag,
 } from "@/types/runtime";
-import type { CloseBehavior } from "@/types/system";
+import type {
+  AppUpdateInfo,
+  CloseBehavior,
+  UpdateChannel,
+} from "@/types/system";
 
 export interface IpcCallRecord {
   cmd: string;
@@ -40,6 +44,9 @@ export interface MockBackendState {
   calls: IpcCallRecord[];
   autostartEnabled: boolean;
   closeBehavior: CloseBehavior;
+  updateChannel: UpdateChannel;
+  prereleaseTncAcceptedAt: string | null;
+  mockAvailableUpdate?: AppUpdateInfo | null;
   catalog: CatalogEngineView[];
   installedEngines: InstalledEngine[];
   activeInstalls: InstallProgressEvent[];
@@ -84,6 +91,9 @@ export function createDefaultMockState(): MockBackendState {
     calls: [],
     autostartEnabled: false,
     closeBehavior: "tray",
+    updateChannel: "stable",
+    prereleaseTncAcceptedAt: null,
+    mockAvailableUpdate: null,
     catalog: [
       {
         engine_type: "qdrant",
@@ -531,6 +541,8 @@ export function setupTauriMocks(
           schema_version: 5,
           autostart_enabled: state.autostartEnabled,
           close_behavior: state.closeBehavior,
+          update_channel: state.updateChannel,
+          prerelease_tnc_accepted_at: state.prereleaseTncAcceptedAt,
         };
       case "get_autostart_enabled":
         return state.autostartEnabled;
@@ -540,6 +552,27 @@ export function setupTauriMocks(
       case "set_close_behavior":
         state.closeBehavior = (args.behavior as CloseBehavior) ?? "tray";
         return state.closeBehavior;
+      case "set_update_channel": {
+        const nextChannel = (args.channel as UpdateChannel) ?? "stable";
+        const tncVer = (args.acceptedTncVersion as string | null) ?? null;
+        if (nextChannel === "prerelease" && !tncVer) {
+          throw new Error("T&C acceptance is required");
+        }
+        state.updateChannel = nextChannel;
+        if (nextChannel === "prerelease") {
+          state.prereleaseTncAcceptedAt = String(Math.floor(Date.now() / 1000));
+        }
+        return {
+          update_channel: state.updateChannel,
+          prerelease_tnc_accepted_version: tncVer,
+          prerelease_tnc_accepted_at: state.prereleaseTncAcceptedAt,
+        };
+      }
+      case "check_for_app_update":
+        return state.mockAvailableUpdate ?? null;
+      case "download_app_update":
+      case "install_app_update":
+        return null;
       case "get_diagnostics":
         return {
           app: { version: "0.1.0", uptime_secs: 42 },

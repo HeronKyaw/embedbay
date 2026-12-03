@@ -1,12 +1,18 @@
+import { listen } from "@tauri-apps/api/event";
 import { create } from "zustand";
-import { check, type Update } from "@tauri-apps/plugin-updater";
 import { toast } from "@/components/ui/toast";
 import {
+  checkForAppUpdate,
+  downloadAppUpdate,
   fetchGitHubReleaseNotes,
+  installAppUpdate,
   isTauriRuntime,
-  prepareAppUpdateRestart,
 } from "@/ipc/system";
 import { formatUserError } from "@/lib/errors";
+import type {
+  AppUpdateInfo,
+  UpdateDownloadProgressEvent,
+} from "@/types/system";
 
 export type UpdatePhase =
   | "idle"
@@ -21,7 +27,7 @@ export interface CheckForUpdatesOptions {
 }
 
 interface UpdaterStoreState {
-  availableUpdate: Update | null;
+  availableUpdate: AppUpdateInfo | null;
   releaseNotes: string | null;
   notesLoading: boolean;
   phase: UpdatePhase;
@@ -40,6 +46,7 @@ interface UpdaterStoreState {
   ) => Promise<void>;
   downloadUpdate: () => Promise<void>;
   installDownloadedUpdate: () => Promise<void>;
+  resetAvailableUpdate: (statusText?: string) => void;
   deferInstall: () => void;
   dismissBanner: () => void;
   setPromptOpen: (open: boolean) => void;
@@ -111,7 +118,7 @@ export const useUpdaterStore = create<UpdaterStoreState>((set, get) => ({
     });
 
     try {
-      const next = await check({ timeout: silent ? 4000 : 15000 });
+      const next = await checkForAppUpdate(silent ? 4000 : 15000);
       const checkedAt = new Date().toLocaleTimeString();
 
       if (next) {
@@ -122,16 +129,12 @@ export const useUpdaterStore = create<UpdaterStoreState>((set, get) => ({
           availableUpdate.version === version;
 
         if (alreadyReady) {
-          await next.close().catch(() => {});
           set({
             phase: "ready",
             lastCheckedAt: checkedAt,
             statusText: `Emvect v${availableUpdate.version} is downloaded and ready to install.`,
           });
         } else {
-          if (availableUpdate) {
-            await availableUpdate.close().catch(() => {});
-          }
           set({
             availableUpdate: next,
             releaseNotes: next.body ?? null,
@@ -142,10 +145,14 @@ export const useUpdaterStore = create<UpdaterStoreState>((set, get) => ({
             totalBytes: 0,
             lastCheckedAt: checkedAt,
             error: null,
-            statusText: `Emvect v${next.version} is available (installed: v${next.currentVersion}).`,
+            statusText: `${next.is_prerelease ? "Pre-release" : "Release"} v${next.version} is available (installed: v${next.current_version}).`,
           });
           if (!silent) {
-            toast.success(`Update v${next.version} available`);
+            toast.success(
+              next.is_prerelease
+                ? `Pre-release v${next.version} available`
+                : `Update v${next.version} available`,
+            );
           }
         }
 
@@ -165,9 +172,6 @@ export const useUpdaterStore = create<UpdaterStoreState>((set, get) => ({
             set({ notesLoading: false });
           });
       } else {
-        if (availableUpdate) {
-          await availableUpdate.close().catch(() => {});
-        }
         set({
           availableUpdate: null,
           releaseNotes: null,
@@ -180,7 +184,7 @@ export const useUpdaterStore = create<UpdaterStoreState>((set, get) => ({
           statusText: `You are running the latest version (v${currentVersion}).`,
         });
         if (!silent) {
-          toast.success("Up to date", "No newer Emvect release found.");
+          toast.success("Up to date", "No newer release found for your channel.");
         }
       }
     } catch (err: unknown) {
@@ -216,35 +220,44 @@ export const useUpdaterStore = create<UpdaterStoreState>((set, get) => ({
 
     let total = 0;
     let downloaded = 0;
+    let unlisten: (() => void) | null = null;
 
     try {
-      await availableUpdate.download((event) => {
-        if (event.event === "Started") {
-          total = event.data.contentLength ?? 0;
-          downloaded = 0;
-          set({
-            totalBytes: total,
-            downloadedBytes: 0,
-            downloadPercent: 0,
-          });
-        } else if (event.event === "Progress") {
-          downloaded += event.data.chunkLength;
-          const percent =
-            total > 0
-              ? Math.min(100, Math.round((downloaded / total) * 100))
-              : null;
-          set({
-            downloadedBytes: downloaded,
-            totalBytes: total,
-            downloadPercent: percent,
-          });
-        } else if (event.event === "Finished") {
-          set({
-            downloadedBytes: total > 0 ? total : downloaded,
-            downloadPercent: 100,
-          });
-        }
-      });
+      if (isTauriRuntime()) {
+        unlisten = await listen<UpdateDownloadProgressEvent>(
+          "emvect://update-download-progress",
+          (ev) => {
+            const payload = ev.payload;
+            if (payload.event === "started") {
+              total = payload.content_length ?? 0;
+              downloaded = 0;
+              set({
+                totalBytes: total,
+                downloadedBytes: 0,
+                downloadPercent: 0,
+              });
+            } else if (payload.event === "progress") {
+              downloaded += payload.chunk_length;
+              const percent =
+                total > 0
+                  ? Math.min(100, Math.round((downloaded / total) * 100))
+                  : null;
+              set({
+                downloadedBytes: downloaded,
+                totalBytes: total,
+                downloadPercent: percent,
+              });
+            } else if (payload.event === "finished") {
+              set({
+                downloadedBytes: total > 0 ? total : downloaded,
+                downloadPercent: 100,
+              });
+            }
+          },
+        );
+      }
+
+      await downloadAppUpdate();
 
       set({
         phase: "ready",
@@ -258,9 +271,11 @@ export const useUpdaterStore = create<UpdaterStoreState>((set, get) => ({
         phase: "available",
         downloadPercent: null,
         error: msg,
-        statusText: `Emvect v${availableUpdate.version} is available (installed: v${availableUpdate.currentVersion}).`,
+        statusText: `${availableUpdate.is_prerelease ? "Pre-release" : "Release"} v${availableUpdate.version} is available (installed: v${availableUpdate.current_version}).`,
       });
       toast.error("Update download failed", msg);
+    } finally {
+      unlisten?.();
     }
   },
 
@@ -276,8 +291,7 @@ export const useUpdaterStore = create<UpdaterStoreState>((set, get) => ({
     });
 
     try {
-      await prepareAppUpdateRestart().catch(() => {});
-      await availableUpdate.install({ restartAfterInstall: true });
+      await installAppUpdate();
       toast.success("Update installed", "Restarting Emvect to finish update.");
     } catch (err: unknown) {
       const msg = formatUserError(err);
@@ -288,6 +302,22 @@ export const useUpdaterStore = create<UpdaterStoreState>((set, get) => ({
       });
       toast.error("Update install failed", msg);
     }
+  },
+
+  resetAvailableUpdate: (statusText?: string) => {
+    set({
+      availableUpdate: null,
+      releaseNotes: null,
+      notesLoading: false,
+      phase: "idle",
+      downloadPercent: null,
+      downloadedBytes: 0,
+      totalBytes: 0,
+      error: null,
+      promptOpen: false,
+      bannerDismissedVersion: null,
+      ...(statusText ? { statusText } : {}),
+    });
   },
 
   deferInstall: () => {

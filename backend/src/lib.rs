@@ -40,6 +40,8 @@ pub struct AppState {
     pub close_to_tray: AtomicBool,
     pub pending_legacy_migration: AtomicBool,
     pub started_at: std::time::Instant,
+    #[cfg(desktop)]
+    pub pending_update: tokio::sync::Mutex<Option<commands::updater::PendingAppUpdate>>,
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -127,6 +129,8 @@ pub fn run() {
                 close_to_tray: AtomicBool::new(close_to_tray),
                 pending_legacy_migration: AtomicBool::new(pending_legacy_migration),
                 started_at: std::time::Instant::now(),
+                #[cfg(desktop)]
+                pending_update: tokio::sync::Mutex::new(None),
             });
 
             // Re-register autostart on each launch so the entry always points at the
@@ -155,17 +159,22 @@ pub fn run() {
                 {
                     let handle_bg = app.handle().clone();
                     tauri::async_runtime::spawn(async move {
-                        use tauri_plugin_updater::UpdaterExt;
-
                         // Wait briefly after OS login so networking and shell notifications are ready.
                         tokio::time::sleep(std::time::Duration::from_secs(10)).await;
                         if handle_bg.get_webview_window("main").is_some() {
                             return;
                         }
-                        let Ok(updater) = handle_bg.updater() else {
-                            return;
+                        let include_prereleases = {
+                            let state = handle_bg.state::<AppState>();
+                            commands::updater::read_update_channel(&state.db) == "prerelease"
                         };
-                        let Ok(Some(update)) = updater.check().await else {
+                        let Ok(Some(update)) = commands::updater::check_for_update_with_channel(
+                            &handle_bg,
+                            include_prereleases,
+                            Some(15_000),
+                        )
+                        .await
+                        else {
                             return;
                         };
 
@@ -250,6 +259,10 @@ pub fn run() {
             commands::prepare_app_update_restart,
             commands::consume_pending_open_about,
             commands::fetch_github_release_notes,
+            commands::updater::set_update_channel,
+            commands::updater::check_for_app_update,
+            commands::updater::download_app_update,
+            commands::updater::install_app_update,
             commands::engines::list_engine_catalog,
             commands::engines::refresh_engine_catalog,
             commands::engines::list_installed_engines,

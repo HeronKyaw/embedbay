@@ -1,4 +1,5 @@
 import { DownloadCloud, RotateCw, Sparkles, X } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
 import { useAppStore } from "@/stores/useAppStore";
@@ -60,6 +61,11 @@ export function UpdateBanner() {
             ? `Emvect v${availableUpdate.version} is ready to install`
             : `Emvect v${availableUpdate.version} is available`}
         </span>
+        {availableUpdate.is_prerelease && (
+          <Badge variant="warning" className="shrink-0 text-[10px]">
+            Pre-release
+          </Badge>
+        )}
         {summary && (
           <span className="hidden md:inline min-w-0 truncate text-[11px] text-[var(--text-secondary)]">
             — {summary}

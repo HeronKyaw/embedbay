@@ -242,4 +242,90 @@ describe("Navigation, Onboarding, Command Palette & Settings", () => {
       screen.queryByRole("status", { name: "Application Update Available" }),
     ).not.toBeInTheDocument();
   });
+
+  it("gates enabling Pre-release updates behind Terms & Conditions and allows opting out", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByLabelText("Primary Navigation");
+
+    fireEvent.keyDown(window, { key: ",", ctrlKey: true });
+    await user.click(await screen.findByRole("tab", { name: /About/i }));
+
+    const toggle = await screen.findByRole("switch", {
+      name: /Toggle Pre-release Updates/i,
+    });
+    expect(toggle).toHaveAttribute("aria-checked", "false");
+
+    // Clicking ON opens T&C modal without enabling yet
+    await user.click(toggle);
+    expect(
+      await screen.findByText(/Pre-release Program Terms & Conditions/i),
+    ).toBeInTheDocument();
+    const enableBtn = screen.getByRole("button", {
+      name: /Enable Pre-release Updates/i,
+    });
+    expect(enableBtn).toBeDisabled();
+    expect(state.calls.some((c) => c.cmd === "set_update_channel")).toBe(false);
+
+    // Cancel keeps switch OFF
+    await user.click(screen.getByRole("button", { name: /^Cancel$/i }));
+    expect(toggle).toHaveAttribute("aria-checked", "false");
+
+    // Re-open, check agreement box, and accept
+    await user.click(toggle);
+    const checkbox = await screen.findByRole("checkbox");
+    await user.click(checkbox);
+    const confirmBtn = screen.getByRole("button", {
+      name: /Enable Pre-release Updates/i,
+    });
+    expect(confirmBtn).toBeEnabled();
+    await user.click(confirmBtn);
+
+    await waitFor(() => {
+      expect(
+        state.calls.some(
+          (c) =>
+            c.cmd === "set_update_channel" &&
+            c.args.channel === "prerelease" &&
+            c.args.acceptedTncVersion === "1.0",
+        ),
+      ).toBe(true);
+    });
+    await waitFor(() => {
+      expect(toggle).toHaveAttribute("aria-checked", "true");
+    });
+
+    // Turning OFF switches straight back to stable without reopening T&C
+    await user.click(toggle);
+    await waitFor(() => {
+      expect(
+        state.calls.some(
+          (c) => c.cmd === "set_update_channel" && c.args.channel === "stable",
+        ),
+      ).toBe(true);
+    });
+    await waitFor(() => {
+      expect(toggle).toHaveAttribute("aria-checked", "false");
+    });
+  });
+
+  it("renders a Pre-release badge in UpdateBanner for pre-release updates", () => {
+    useUpdaterStore.setState({
+      availableUpdate: {
+        version: "0.2.0-beta.1",
+        current_version: "0.1.5",
+        date: null,
+        body: "## What's New\n- macOS & Linux beta support.",
+        is_prerelease: true,
+        channel: "prerelease",
+      },
+      releaseNotes: "## What's New\n- macOS & Linux beta support.",
+      phase: "available",
+      bannerDismissedVersion: null,
+    });
+
+    render(<UpdateBanner />);
+    expect(screen.getByText(/v0\.2\.0-beta\.1 is available/i)).toBeInTheDocument();
+    expect(screen.getByText("Pre-release")).toBeInTheDocument();
+  });
 });
